@@ -41,10 +41,13 @@ jobs:
           set -euo pipefail
           URL='https://comp-sync.webapp.163.com/g78_hero/free_convey'
           PICS_URL='https://comp-sync.webapp.163.com/g78_pics/api?'
+          MANTRA_URL='https://comp-sync.webapp.163.com/g78_mantra/free_convey?'
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$URL" -o "$RUNNER_TEMP/free_convey.json"
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$PICS_URL" -o "$RUNNER_TEMP/g78_pics.json"
+          curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
+            -A 'pajlog-hero-sync/1.0' "$MANTRA_URL" -o "$RUNNER_TEMP/g78_mantra.json"
           python - <<'PY'
           import json, os
           p = os.path.join(os.environ['RUNNER_TEMP'], 'free_convey.json')
@@ -63,10 +66,17 @@ jobs:
           assert isinstance(pd, dict) and len(pd) > 1000, f'unexpected g78_pics payload: {type(pd)}'
           assert any(isinstance(v, str) and v.startswith('https://') for v in pd.values()), 'no https image urls in g78_pics'
           print(f'official image paths: {len(pd)} (path_dict -> https CDN)')
+
+          mp = os.path.join(os.environ['RUNNER_TEMP'], 'g78_mantra.json')
+          mj = json.load(open(mp, encoding='utf-8'))
+          md = mj.get('data')
+          assert isinstance(md, dict) and len(md) >= 10, f'unexpected g78_mantra payload: {type(md)}'
+          assert all(isinstance(m, dict) and m.get('灵咒名称') and m.get('图标路径') for m in md.values()), 'invalid mantra entry in official data'
+          print(f'official mantras: {len(md)} (name/cooldown/description/icon/preview)')
           PY
 
       - name: Regenerate Heroes.kt from official data
-        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json" "$RUNNER_TEMP/g78_pics.json"
+        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json" "$RUNNER_TEMP/g78_pics.json" "$RUNNER_TEMP/g78_mantra.json"
 
       - name: Validate generated mapping
         shell: bash
@@ -88,7 +98,10 @@ jobs:
           import json
           j = json.load(open('app/src/main/assets/hero_details.json', encoding='utf-8'))
           heroes = j.get('heroes') or {}
+          mantras = j.get('mantras') or {}
           assert len(heroes) == len(pairs), f'hero_details.json has {len(heroes)} heroes, expected {len(pairs)}'
+          assert len(mantras) >= 10, 'missing mantras in hero_details.json'
+          assert all(str(m.get('icon') or '').startswith('https://') for m in mantras.values()), 'mantra icon url missing'
           assert j.get('count') == len(pairs), 'count mismatch in hero_details.json'
           for hid in ('1022', '1076', '1135'):
               h = heroes.get(hid) or {}
@@ -100,7 +113,12 @@ jobs:
               assert all(str(sk.get('icon') or '').startswith('https://') for sk in (h.get('skills') or [])), f'missing skill icon for {hid}'
               skins = h.get('skins') or []
               assert skins and any(sk.get('image') or sk.get('thumb') for sk in skins), f'missing skin image for {hid}'
-          print('hero_details.json entries:', len(heroes), 'with portrait/skill icons/skin images')
+              for mid in (h.get('spirits') or []):
+                  m = mantras.get(str(mid)) or {}
+                  assert m.get('name'), f'missing mantra {mid} referenced by hero {hid}'
+                  assert str(m.get('icon') or '').startswith('https://'), f'missing mantra icon {mid}'
+                  assert m.get('description'), f'missing mantra description {mid}'
+          print('hero_details.json entries:', len(heroes), 'with portrait/skill icons/skin images; mantras:', len(mantras))
           PY
 
       - name: Commit and push updated mapping (scheduled or manual run)
@@ -131,7 +149,8 @@ jobs:
             echo "::error::Heroes.kt / hero_details.json are out of date with official hero data. Run:"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_hero/free_convey' -o free_convey.json"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_pics/api?' -o g78_pics.json"
-            echo "  python scripts/update-heroes.py free_convey.json g78_pics.json"
+            echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_mantra/free_convey?' -o g78_mantra.json"
+            echo "  python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json"
             git status --short
             exit 1
           fi

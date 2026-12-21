@@ -44,6 +44,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.gukashare.pajlog.data.HeroDetail
 import com.gukashare.pajlog.data.HeroDetailsRepository
+import com.gukashare.pajlog.data.HeroMantraDetail
 import com.gukashare.pajlog.data.HeroSkillDetail
 import com.gukashare.pajlog.data.HeroSkinDetail
 
@@ -55,9 +56,13 @@ import com.gukashare.pajlog.data.HeroSkinDetail
 fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val detail = remember(heroId) { HeroDetailsRepository.load(ctx, heroId) }
+    val mantras = remember(heroId) {
+        detail?.spirits?.mapNotNull { HeroDetailsRepository.loadMantra(ctx, it.toString()) } ?: emptyList()
+    }
     val dark = isSystemInDarkTheme()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.87f).dp
     var previewSkin by remember { mutableStateOf<HeroSkinDetail?>(null) }
+    var previewMantra by remember { mutableStateOf<HeroMantraDetail?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Card(
             modifier = Modifier
@@ -138,15 +143,63 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                         SectionDivider("推荐加点（数字为技能位）")
                         Text(buildText, fontSize = 12.sp, lineHeight = 17.sp)
                     }
-                    if (detail.spirits.isNotEmpty() || detail.onmyoji.isNotEmpty()) {
-                        SectionDivider("推荐灵咒 / 阴阳术（官方 ID）")
-                        Text(
-                            listOfNotNull(
-                                detail.spirits.takeIf { it.isNotEmpty() }?.let { "灵咒 ${it.joinToString(" / ")}" },
-                                detail.onmyoji.takeIf { it.isNotEmpty() }?.let { "阴阳术 ${it.joinToString(" / ")}" },
-                            ).joinToString(" · "),
-                            fontSize = 12.sp, lineHeight = 17.sp,
-                        )
+                    if (detail.spirits.isNotEmpty()) {
+                        SectionDivider("推荐灵咒")
+                        detail.spirits.forEach { id ->
+                            val m = mantras.firstOrNull { it.id == id.toString() }
+                            if (m != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                        .clickable { previewMantra = m }
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    RemoteImage(
+                                        url = m.icon,
+                                        contentDescription = "${m.name} 灵咒图标",
+                                        fallbackLabel = m.name,
+                                        fallbackFontSize = 18.sp,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surface),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(m.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.width(6.dp))
+                                            val cooldownText = buildList {
+                                                if (m.cooldown.isNotBlank()) add("冷却 ${m.cooldown}s")
+                                                if (m.unlockLevel.isNotBlank()) add("解锁 Lv.${m.unlockLevel}")
+                                            }.joinToString(" · ")
+                                            Text(cooldownText, fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
+                                            Spacer(Modifier.weight(1f))
+                                            if (m.preview.isNotBlank()) {
+                                                Text("预览 ›", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
+                                        // 灵咒描述同样是官方富文本：有颜色标记就染色
+                                        Text(heroMarkup(m.description, dark), fontSize = 12.sp, lineHeight = 17.sp)
+                                    }
+                                }
+                            } else {
+                                Text("灵咒 ID $id（未收录）", fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                        }
+                        if (mantras.any { it.preview.isNotBlank() }) {
+                            Text("点灵咒卡片查看预览图（官方演示截图）", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
+                        }
+                    }
+                    if (detail.onmyoji.isNotEmpty()) {
+                        SectionDivider("推荐阴阳术（官方 ID）")
+                        Text(detail.onmyoji.joinToString(" / "), fontSize = 12.sp, lineHeight = 17.sp)
                     }
                     if (detail.equipment.isNotEmpty()) {
                         SectionDivider("推荐装备")
@@ -209,6 +262,71 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
         }
     }
     previewSkin?.let { skin -> SkinPreviewDialog(skin) { previewSkin = null } }
+    previewMantra?.let { m -> MantraPreviewDialog(m, dark) { previewMantra = null } }
+}
+
+@Composable
+private fun MantraPreviewDialog(mantra: HeroMantraDetail, dark: Boolean, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    RemoteImage(
+                        url = mantra.icon,
+                        contentDescription = "${mantra.name} 灵咒图标",
+                        fallbackLabel = mantra.name,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(mantra.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        val cooldownText = buildList {
+                            if (mantra.cooldown.isNotBlank()) add("冷却 ${mantra.cooldown}s")
+                            if (mantra.unlockLevel.isNotBlank()) add("解锁 Lv.${mantra.unlockLevel}")
+                        }.joinToString(" · ")
+                        if (cooldownText.isNotBlank()) {
+                            Text(cooldownText, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                        }
+                    }
+                }
+                Text(
+                    heroMarkup(mantra.description, dark),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (mantra.preview.isNotBlank()) {
+                    RemoteImage(
+                        url = mantra.preview,
+                        contentDescription = "${mantra.name} 灵咒预览图",
+                        fallbackLabel = mantra.name,
+                        fallbackFontSize = 30.sp,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(300f / 170f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Text("灵咒预览 · 官方游戏内演示", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
+                } else {
+                    Text("官方暂未提供该灵咒的预览图", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
+                }
+                TextButton(onClick = onDismiss) { Text("关闭") }
+            }
+        }
+    }
 }
 
 @Composable

@@ -32,7 +32,20 @@ data class HeroSkinDetail(
     val thumb: String = "",
 )
 
-/** 式神详情（离线内置自网易官方 free_convey + g78_pics 数据，仅保留展示需要的字段）。 */
+/** 灵咒详情（来自官方 g78_mantra/free_convey）：名称 / 冷却 / 解锁等级 / 技能描述 / 图标 / 预览图。 */
+data class HeroMantraDetail(
+    val id: String,
+    val name: String,
+    val cooldown: String = "",
+    val unlockLevel: String = "",
+    /** 官方原文，保留 #cRRGGBB 颜色标记，由 heroMarkup() 渲染 */
+    val description: String = "",
+    val icon: String = "",
+    /** 灵咒预览图（游戏内演示截图，300×170；部分灵咒官方没有） */
+    val preview: String = "",
+)
+
+/** 式神详情（离线内置自网易官方 free_convey + g78_pics + g78_mantra 数据，仅保留展示需要的字段）。 */
 data class HeroDetail(
     val id: String,
     val name: String,
@@ -73,6 +86,7 @@ object HeroDetailsRepository {
     private val GROWTH_ORDER = listOf("冷却", "消耗")
 
     private var cache: Map<String, HeroDetail>? = null
+    private var mantraCache: Map<String, HeroMantraDetail>? = null
 
     /** 加载某位式神详情；找不到或资源异常时返回 null（界面显示回退提示）。 */
     @Synchronized
@@ -83,9 +97,40 @@ object HeroDetailsRepository {
         return map[id.trim()]
     }
 
+    /** 加载灵咒（如 10005 → 瞬步）；找不到或资源异常时返回 null。 */
+    @Synchronized
+    fun loadMantra(context: Context, id: String?): HeroMantraDetail? {
+        if (id.isNullOrBlank()) return null
+        val map = mantraCache ?: runCatching { parseMantras(context.applicationContext) }.getOrElse { return null }
+            .also { mantraCache = it }
+        return map[id.trim()]
+    }
+
     @Synchronized
     fun clearCache() {
         cache = null
+        mantraCache = null
+    }
+
+    private fun parseMantras(context: Context): Map<String, HeroMantraDetail> {
+        val text = context.assets.open("hero_details.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val obj = JSONObject(text).optJSONObject("mantras") ?: return emptyMap()
+        val out = LinkedHashMap<String, HeroMantraDetail>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val m = obj.optJSONObject(k) ?: continue
+            out[k] = HeroMantraDetail(
+                id = k,
+                name = m.optString("name", ""),
+                cooldown = pretty(m.opt("cooldown")),
+                unlockLevel = pretty(m.opt("unlockLevel")),
+                description = m.optString("description", ""),
+                icon = m.optString("icon", ""),
+                preview = m.optString("preview", ""),
+            )
+        }
+        return out
     }
 
     private fun parse(context: Context): Map<String, HeroDetail> {

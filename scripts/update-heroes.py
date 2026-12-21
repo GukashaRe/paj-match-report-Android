@@ -6,11 +6,13 @@
 用法：
   1. 下载 https://comp-sync.webapp.163.com/g78_hero/free_convey 保存为 free_convey.json
   2. 下载 https://comp-sync.webapp.163.com/g78_pics/api? 保存为 g78_pics.json
-  3. python scripts/update-heroes.py free_convey.json g78_pics.json
+  3. 下载 https://comp-sync.webapp.163.com/g78_mantra/free_convey? 保存为 g78_mantra.json
+  4. python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json
 
 `g78_pics` 的 `path_dict` 把资源相对路径映射为 CDN 图片 URL：
-  式神卡片（大头照/立绘）、式神头像、技能图标（图标路径）、皮肤全身像/头像（皮肤预览图）。
-
+  式神卡片（大头照/立绘）、式神头像、技能图标（图标路径）、皮肤全身像/头像（皮肤预览图）、
+  灵咒图标与灵咒预览图。
+`g78_mantra` 提供灵咒 ID → 名称 / 冷却 / 解锁等级 / 技能描述 / 图标 / 预览图。
 只使用原始 JSON 的字段；不会上传任何内容。GitHub Actions（.github/workflows/hero-names.yml）
 每周自动执行本脚本并校验/提交变化。
 """
@@ -20,17 +22,19 @@ import re
 import sys
 from pathlib import Path
 
-if len(sys.argv) < 3:
+if len(sys.argv) < 4:
     print(__doc__)
     sys.exit(1)
 
 src = Path(sys.argv[1])
 pics_src = Path(sys.argv[2])
+mantra_src = Path(sys.argv[3])
 root = Path(__file__).resolve().parent.parent
 dst = root / 'app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt'
 details_dst = root / 'app/src/main/assets/hero_details.json'
 SOURCE_URL = 'https://comp-sync.webapp.163.com/g78_hero/free_convey'
 PICS_URL = 'https://comp-sync.webapp.163.com/g78_pics/api?'
+MANTRA_URL = 'https://comp-sync.webapp.163.com/g78_mantra/free_convey?'
 
 j = json.loads(src.read_text(encoding='utf-8'))
 data = j['data']
@@ -40,6 +44,10 @@ assert len(pairs) == len({h for h, _ in pairs}), 'duplicate hero ids'
 pics = json.loads(pics_src.read_text(encoding='utf-8'))
 path_dict = pics.get('path_dict')
 assert isinstance(path_dict, dict) and len(path_dict) > 1000, 'unexpected g78_pics payload (missing path_dict)'
+
+mantra_payload = json.loads(mantra_src.read_text(encoding='utf-8'))
+mantra_data = mantra_payload.get('data')
+assert isinstance(mantra_data, dict) and len(mantra_data) >= 10, 'unexpected g78_mantra payload (missing data)'
 
 
 def image_url(path):
@@ -233,7 +241,36 @@ for nm, o in data.items():
         'skins': skins,
     }
 
-out = {'source': SOURCE_URL, 'picsSource': PICS_URL, 'count': len(heroes), 'heroes': heroes}
+# ───────────────────────── 灵咒（g78_mantra） ─────────────────────────
+mantras = {}
+for key, m in sorted(mantra_data.items(), key=lambda kv: int(kv[0])):
+    if not isinstance(m, dict):
+        continue
+    mid = str(m.get('灵咒ID') or key)
+    mname = str(m.get('灵咒名称') or '').strip()
+    if not mname:
+        continue
+    mantras[mid] = {
+        'id': mid,
+        'name': mname,
+        'cooldown': m.get('技能冷却'),
+        'unlockLevel': m.get('解锁等级'),
+        'description': clean_description(m.get('灵咒技能描述') or ''),
+        'icon': image_url(m.get('图标路径')),
+        'preview': image_url(m.get('预览图片路径')),
+    }
+
+missing_mantras = sorted({str(mid) for o in data.values() for mid in (o.get('推荐灵咒') or []) if str(mid) not in mantras})
+assert not missing_mantras, f'mantra ids recommended by heroes missing from g78_mantra: {missing_mantras}'
+
+out = {
+    'source': SOURCE_URL,
+    'picsSource': PICS_URL,
+    'mantraSource': MANTRA_URL,
+    'count': len(heroes),
+    'heroes': heroes,
+    'mantras': mantras,
+}
 details_dst.parent.mkdir(parents=True, exist_ok=True)
 details_dst.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, separators=(',', ':')), encoding='utf-8', newline='\n')
 with_card = sum(1 for h in heroes.values() if h['images']['card'])
@@ -241,6 +278,9 @@ skill_total = sum(len(h['skills']) for h in heroes.values())
 skill_icons = sum(1 for h in heroes.values() for s in h['skills'] if s.get('icon'))
 skin_total = sum(len(h['skins']) for h in heroes.values())
 skin_images = sum(1 for h in heroes.values() for s in h['skins'] if s.get('image') or s.get('thumb'))
+mantra_icons = sum(1 for m in mantras.values() if m.get('icon'))
+mantra_previews = sum(1 for m in mantras.values() if m.get('preview'))
 print(f'wrote {dst} ({len(pairs)} heroes)')
 print(f'wrote {details_dst} ({details_dst.stat().st_size} bytes, {len(heroes)} heroes; '
-      f'cards {with_card}, skill icons {skill_icons}/{skill_total}, skin images {skin_images}/{skin_total})')
+      f'cards {with_card}, skill icons {skill_icons}/{skill_total}, skin images {skin_images}/{skin_total}; '
+      f'mantras {len(mantras)}, mantra icons {mantra_icons}/{len(mantras)}, previews {mantra_previews})')
