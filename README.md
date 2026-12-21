@@ -93,9 +93,10 @@
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
 2. 获取 APK：
    - [下载 v0.5.1 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.5.1/paj-log-android-0.5.1.apk)（1.28 MB）
-   - SHA-256：`5990d2bfe4cbe77e5e84498c2d9cd6dac0ecf5e2a58c89ec4fad6320bb26604b`
+   - SHA-256：`b45361a1562a2a3acd9d5e7cee05b48c113f7caeecdcb5540ccfc6ed64706eef`
    - 或从 [Releases](https://github.com/GukashaRe/paj-match-report-Android/releases) 页面下载，也可以按 [构建](#构建) 自行编译。
    - 同 Release 还附带 `SHA256SUMS.txt`；v0.5.1 起 APK 由 GitHub Actions 在 Release 发布时自动构建并用 gh CLI 上传。
+   - **v0.5.1 APK 由专属 release 签名密钥签名**（证书 DN `CN=GukashaRe, OU=PajLog, O=GukashaRe`；证书 SHA-256 `037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`）。
 3. 用系统安装器安装 APK（允许「安装未知应用」；release 与旧版同签名，可直接覆盖安装）。
 4. 打开「平安京对局档案」→「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
 
@@ -201,21 +202,23 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
    - 或 `gh release create vX.Y.Z --title "vX.Y.Z" --notes "..."`
 3. 发布后 Actions 自动构建并在几分钟内把 `paj-log-android-vX.Y.Z.apk`、`SHA256SUMS.txt` 上传到该 Release
 
-### 可选的稳定签名 secrets
+### Release 签名（已配置）
 
-不配置 secrets 时，CI 每次用新生成的 debug keystore 签名（每次发布签名都不同 → 不能覆盖安装旧版）。
-要固定签名，在仓库 **Settings → Secrets and variables → Actions** 添加：
+本仓库（`GukashaRe/paj-match-report-Android`）已在 **Settings → Secrets and variables → Actions** 配置专属 release 签名：
 
-| Secret | 内容 |
+| Secret | 内容（值不公开） |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | 签名 keystore 文件的 Base64（例：PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore"))`） |
-| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码（debug keystore 默认 `android`） |
-| `ANDROID_KEY_ALIAS` | 别名（debug keystore 默认 `androiddebugkey`） |
-| `ANDROID_KEY_PASSWORD` | key 密码（debug keystore 默认 `android`） |
+| `ANDROID_KEYSTORE_BASE64` | 专属 release keystore（PKCS12，RSA 4096，有效期 100 年）的 Base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | `pajlog` |
+| `ANDROID_KEY_PASSWORD` | key 密码 |
 
-配置后工作流会把 secret 解码到 runner 临时文件并通过 `ANDROID_KEYSTORE_FILE` 交给 Gradle，release 使用该签名；
-没有该 secret 时回退 debug 签名。**如果你想让 CI 包继续覆盖本地安装的旧版**，把本地 `%USERPROFILE%\.android\debug.keystore`
-按上面方法做成 secrets 即可保持同签名。
+- 证书 DN：`CN=GukashaRe, OU=PajLog, O=GukashaRe, L=Unknown, ST=Unknown, C=CN`
+- 证书 SHA-256：`037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`
+- 工作流把 secret 解码到 runner 临时文件并通过 `ANDROID_KEYSTORE_FILE` 交给 Gradle，release 用该签名。
+- **keystore 与密码只保存在作者本机**（`signing/` 目录，不提交 git、不进入 CI 日志）；请自行备份。丢失后无法再发布同签名的升级包。
+- 没有配置 secrets 的情况下工作流会回退 debug 签名（每次 runner 的 debug key 不同，不能覆盖旧版）。
+- 因为签名与早期本地 debug 签名不同，**首次安装 v0.5.1 需要先卸载旧版本**；之后由同一 release key 签名的版本可直接覆盖升级。
 
 ## 测试
 
@@ -290,7 +293,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
-| 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；可选 secrets 稳定签名；`versionName` 与 tag 一致性校验 |
+| 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；已配置专属 release 签名 secrets 并重跑发布（证书 SHA-256 `037c953a…`）；`versionName` 与 tag 一致性校验 |
 | 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
 | 0.4.0 | 读取本机应用列表（应用名+包名）识别平安京渠道；Shizuku 递归查找日志目录（`findLogDirs`）适配不同机型/渠道 |
