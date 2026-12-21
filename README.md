@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.4.1-informational)]()
+[![Version](https://img.shields.io/badge/version-0.5.0-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.4.1**（versionCode 7）
+- 当前版本：**0.5.0**（versionCode 8）
 
 ## 功能
 
@@ -48,7 +48,7 @@
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
-  - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid
+  - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
   - **玩家头像**：`players_info[guid].icon` 是 URL 时加载显示（圆形；8MB 内存 LRU + 失败负数缓存）；数字 icon（默认头像 id）或无网络/加载失败时用昵称首字占位
   - 网络：KCP 卡顿次数/累计/最长、RTT 均值/峰值、建链、重连、断连原因
@@ -92,8 +92,8 @@
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
 2. 获取 APK：
-   - [下载 v0.4.1 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.4.1/paj-log-android-v0.4.1.apk)（1.28 MB）
-   - SHA-256：`4F3BBF68629BB8A94C38C69ECC87F25400510473BB97E58535310BB478547546`
+   - [下载 v0.5.0 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.5.0/paj-log-android-v0.5.0.apk)（1.28 MB）
+   - SHA-256：`D89E07F6060BD8417C5E9F6664FE8DEE8A1A6DF1D843DB4192999971FC2EFE67`
    - 或从 [Releases](https://github.com/GukashaRe/paj-match-report-Android/releases) 页面下载，也可以按 [构建](#构建) 自行编译。
 3. 用系统安装器安装 APK（允许「安装未知应用」；release 与旧版同签名，可直接覆盖安装）。
 4. 打开「平安京对局档案」→「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
@@ -255,6 +255,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
 | 0.4.0 | 读取本机应用列表（应用名+包名）识别平安京渠道；Shizuku 递归查找日志目录（`findLogDirs`）适配不同机型/渠道 |
 | 0.3.0 | 悬浮窗改为应用图标圆球；拖到屏幕边缘自动吸附隐藏（留 26dp 弧边） |
@@ -262,6 +263,13 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 | 0.2.0 | 新增赛前悬浮窗（前台服务，每 3 秒只读增量轮询 log.txt） |
 | 0.1.1 | 显示玩家自定义头像（`players_info.icon` URL） |
 | 0.1.0 | 首个版本：Shizuku 只读读取 + Compose 报告页 + 纯 Kotlin 解析内核 |
+
+## 数据来源
+
+- **式神 ID → 名称**：网易公开的式神数据接口 <https://comp-sync.webapp.163.com/g78_hero/free_convey>（2026-12-21 抓取，142 位式神，ID 1001–1156）；
+  只提取每个式神对象的 `式神ID` 与 `式神名称` 字段，内置于 `parse/Heroes.kt`，运行时不联网查表。
+  可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成（接口结构或数据变化时需自行调整）。
+- 该数据与游戏名称的版权归网易所有，本项目仅将其用于本机英雄/Ban 名称展示。
 
 ## 相关项目
 

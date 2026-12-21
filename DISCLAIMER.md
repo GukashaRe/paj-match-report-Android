@@ -62,6 +62,7 @@
 
 - Jetpack Compose / Android / Kotlin 等归其各自权利人所有；Shizuku 归 RikkaApps 所有；《决战！平安京》归网易所有。
 - 本仓库代码采用 MIT License（见 [LICENSE](LICENSE)）；引用的第三方依赖遵循其自身许可证。
+- 式神 ID → 名称映射数据来自网易公开的式神数据接口（`https://comp-sync.webapp.163.com/g78_hero/free_convey`，2026-12-21 抓取）；该等数据与游戏内容的版权归网易所有，本项目仅在本地用于英雄/Ban 名称展示，不主张任何权利。
 
 ## 8. 反馈与联系
 

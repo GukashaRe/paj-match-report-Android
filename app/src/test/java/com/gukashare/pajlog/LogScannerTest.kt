@@ -147,4 +147,23 @@ class LogScannerTest {
     }
 
 
+
+    @Test
+    fun heroIdToNameMapping() {
+        val h = com.gukashare.pajlog.parse.HeroNames
+        assertEquals("般若", h.name("1022"))
+        assertEquals("须佐之男", h.name("1135"))
+        assertEquals("鸩", h.name("1039"))
+        assertEquals("白藏主", h.name("1076"))
+        assertEquals("鬼女红叶", h.name("1014"))
+        assertEquals("杀生丸", h.name("1072"))
+        assertEquals("雪童子", h.name("1059"))
+        assertEquals(142, h.size)
+        assertEquals("白藏主（1076）", h.display("1076"))
+        assertEquals("9999", h.display("9999"))
+        assertEquals("—", h.display(null))
+        assertEquals("姑获鸟", h.short("1001"))
+    }
+
+
 }

@@ -63,6 +63,7 @@ import com.gukashare.pajlog.data.ReportData
 import com.gukashare.pajlog.data.ShizukuState
 import com.gukashare.pajlog.overlay.PreMatchOverlayService
 import com.gukashare.pajlog.parse.DayStat
+import com.gukashare.pajlog.parse.HeroNames
 import com.gukashare.pajlog.parse.Match
 import com.gukashare.pajlog.parse.Player
 import com.gukashare.pajlog.parse.Summary
@@ -511,8 +512,8 @@ private fun MatchCard(m: Match, myGuid: String) {
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.outline,
                 )
             }
-            Text("时长 ${m.durationSecs?.let { fmtDur(it) } ?: "—"} · 英雄 ${m.heroId ?: "—"}" +
-                (if (m.bans.isNotEmpty()) " · Ban ${m.bans.joinToString("/")}" else ""), fontSize = 13.sp)
+            Text("时长 ${m.durationSecs?.let { fmtDur(it) } ?: "—"} · 英雄 ${HeroNames.display(m.heroId)}" +
+                (if (m.bans.isNotEmpty()) " · Ban ${m.bans.joinToString(" / ") { HeroNames.short(it) }}" else ""), fontSize = 13.sp)
             Text("隐藏分 ${fmtNum(m.me()?.elo())} · 我方均 ${fmtNum(allyElo)} · 敌方均 ${fmtNum(enemyElo)}", fontSize = 13.sp)
             Text(
                 "KCP 卡顿 ${m.net.count} 次 / ${String.format("%.1f", m.net.totalMs / 1000.0)} s" +
