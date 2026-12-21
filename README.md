@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.0-informational)]()
+[![Version](https://img.shields.io/badge/version-0.10.0-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.9.0**（versionCode 15）
+- 当前版本：**0.10.0**（versionCode 16）
 
 ## 功能
 
@@ -48,6 +48,7 @@
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
   - **多渠道共存**：检测到多个平安京安装时，「日志文件」卡片会显示渠道选择器（`自动（全部）` / 各渠道）；切换后立即只列该渠道的日志；自动模式下每条日志标注所属渠道；悬浮窗同步跟随该选择（自动时取最新写入的日志）
+- **式神胜率榜（官方数据，实时）**：首页入口「查看式神胜率榜」；打开时通过 OkHttp GET 官方 `g78_op_stat_hero_rank_new_v2/free_convey`（不带 callback，直接 JSON，`hero_type=&limit=200&mode=-127`），显示 142 位式神的 **胜率 / 出场率 / KDA / 场均击杀**；支持按这四项排序、手动刷新、错误重试，并显示官方数据日期（dateid）。点式神打开详情；式神详情页也会显示该式神的官方胜率/出场率/KDA/场均击杀与胜率排名。只 GET 公开数据，不上传任何本机信息
 - **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、推荐灵咒（名称/图标/冷却/解锁等级/染色技能描述，点卡片看官方预览图）、推荐阴阳术（名称/图标/染色说明）、推荐装备、式神攻略、传记、皮肤、CV；**技能描述、灵咒描述与阴阳术说明按官方标记染色**（法术伤害紫、物理伤害红、回复绿、控制金等，浅色/深色主题分别适配可读色）；官方未解析的模板占位符（如 `{damage[1].base}`）已过滤/显示为 `?`；并显示**式神大头照/立绘**（256×512 卡片图）、每个技能的**官方缩略图**、全部**皮肤预览缩略图**（点缩略图可看大图）——图片 URL 来自官方 `g78_pics` 映射，加载需联网（HTTPS CDN），失败显示首字占位；数据离线内置（来源官方 `free_convey` + `g78_pics` + `g78_mantra` + `g78_talent`）
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
@@ -112,6 +113,10 @@
 
 ![hero talents](docs/screenshots/hero_talent.png)
 
+式神胜率榜（官方数据；可按胜率 / 出场率 / KDA / 场均击杀排序，点式神看详情）：
+
+![hero rank](docs/screenshots/hero_rank.png)
+
 ## 下载与安装
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
@@ -130,7 +135,7 @@
 
 1. 打开应用，首页 ① 卡片显示 Shizuku 状态；授权后会自动连接只读读取服务并列出日志（默认全选）。
 2. 「② 日志文件」上方会显示检测到的平安京安装（应用名 + 包名）与日志目录；「全选 / 全不选」可调选择；自定义目录输入框可手动指定目录后「扫描此目录」。
-3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）；卡片里的英雄名 / Ban 名带下划线，点击可打开式神详情弹窗。
+3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）；卡片里的英雄名 / Ban 名带下划线，点击可打开式神详情弹窗。首页还有「式神胜率榜（官方数据）」入口，可查看/排序官方胜率榜（无需 Shizuku）。
 4. 「③ 赛前悬浮窗」：授予「显示在其他应用上层」权限 → 开启。开启后每 3 秒通过 Shizuku 只读增量读取最新 `log.txt`；出现新的 `Recieve CombatGameStart`（进入加载阶段）时刷新：
    - 双方 10 人：阵营（我方/敌方）、昵称、类型（真人/人机）、段位、段位分、匹配分、隐藏分、修正分、组队标记（双排/三排/四排/五排）、实验分组（S/L/H/P）、位置/补位字段（倾向 / 主 / 用 / 推荐 / 补位，日志原始数值）
    - 简单汇总：我方平均隐藏分 / 敌方平均隐藏分、我方平均匹配分 / 敌方平均匹配分、我 vs 队均隐藏分差（队均不含我）、是否全队最低分
@@ -144,7 +149,7 @@
 |---|---|
 | `moe.shizuku.manager.permission.API_V23` | Shizuku API 权限（用户在 Shizuku 弹窗手动授予；只读日志文件） |
 | `QUERY_ALL_PACKAGES` | **仅本机**读取应用列表（应用名 + 包名），识别各渠道平安京安装并定位其日志目录；不上传 |
-| `INTERNET` | **仅**加载官方 CDN 图片：玩家头像（`moba.fp.ps.netease.com`，允许 http 明文）以及式神大头照/技能图标/皮肤预览（`yysmoba.fp.ps.netease.com` HTTPS）；没有网络不影响解析与详情文本，图片显示占位 |
+| `INTERNET` | 仅访问官方公开资源：CDN 图片（玩家头像 `moba.fp.ps.netease.com`，允许 http 明文；式神大头照/技能图标/皮肤/灵咒预览 `yysmoba.fp.ps.netease.com` HTTPS）与官方胜率榜 API（`comp-sync.webapp.163.com` HTTPS，只 GET 公开数据）；无网络不影响日志解析与离线详情文本，图片/榜单会显示占位或错误重试 |
 | `SYSTEM_ALERT_WINDOW` | 赛前悬浮窗（悬浮球 / 面板） |
 | `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS` | 悬浮窗前台服务与通知栏常驻提示（可随时停止） |
 
@@ -263,6 +268,8 @@ app/src/main/java/com/gukashare/pajlog/
 ├── data/AppController.kt              Compose 状态机：Shizuku 权限/绑定/读文件/解析进度/报告
 ├── data/GameApps.kt                   PackageManager 应用列表 → 平安京渠道 → 候选根目录（只读本机）
 ├── data/HeroDetails.kt                读取 assets/hero_details.json → 式神详情模型与内存缓存
+├── data/HeroRank.kt                   官方式神胜率榜：OkHttp GET + JSON 解析 + 进程缓存
+├── data/NetworkClient.kt              共享 OkHttpClient（图片与官方榜单 API）
 ├── overlay/PreMatchOverlayService.kt  赛前悬浮窗：前台服务、圆球/面板/详情、3 秒增量轮询、独立 Shizuku 绑定
 ├── overlay/OverlayBallView.kt         圆形悬浮球 View（应用图标裁圆 + 金环 + 新数据提示点）
 ├── parse/
@@ -277,6 +284,7 @@ app/src/main/java/com/gukashare/pajlog/
     ├── Avatars.kt                     图片加载与缓存：OkHttp + BitmapFactory + 8MB LRU 缓存
     ├── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
     ├── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
+    ├── HeroRankScreen.kt              首页入口 + 式神胜率榜页面（排序 / 刷新 / 点击进详情）
     └── RemoteImage.kt                 远程图片（式神大头照/技能图标/皮肤预览），复用头像 LRU 缓存
 app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey + g78_pics + g78_mantra + g78_talent 精简，142 位 + 14 灵咒 + 62 阴阳术，约 1.0MB）
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
@@ -313,6 +321,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 - 赛前悬浮窗是前台服务（通知栏常驻，可停止）；应用进程被系统杀死后悬浮窗随即结束。
 - 玩家头像网络仅允许 `moba.fp.ps.netease.com` 的明文 http；离线/加载失败自动回退昵称首字。数字 `icon` 没有对应 URL，也显示首字。
 - 式神大头照、技能图标、皮肤预览图来自官方 CDN `yysmoba.fp.ps.netease.com`（HTTPS）；无网络或加载失败时大头照/皮肤显示名称首字、技能图标留空，不影响详情文本。
+- 式神胜率榜是实时官方接口：打开榜单/详情时 GET `comp-sync.webapp.163.com`（不传 callback），无网络或接口异常时显示错误与重试，不影响日志解析与离线详情。数据每天更新（以界面 dateid 为准），查询参数使用全部分路/综合模式的 `hero_type=&limit=200&mode=-127`；榜单只按 App 进程缓存。
 - 悬浮窗只监听当前最新日志文件（优先 `log.txt`，否则最新修改的 `log*.txt`）的新增内容；日志轮转/截断会从头重读。
 - 位置/补位字段（`tendency` / `tendency_main` / `tendency_used` / `recommend_positions` / `is_fill_in`）只显示原始数值，不解释位掩码含义。
 - 应用列表探测需要 `QUERY_ALL_PACKAGES`；没有检测到时仍尝试历史渠道目录，也可手动填目录。递归查找上限 6 层 / 4000 项 / 8 个目录。
@@ -323,6 +332,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.10.0 | 新增「式神胜率榜」：首页入口 + 实时拉取官方 `g78_op_stat_hero_rank_new_v2/free_convey`（不带 callback），展示胜率/出场率/KDA/场均击杀，可按四项排序、刷新与重试；点式神进详情；详情页显示该式神官方胜率数据与胜率排名。抽取共享 OkHttpClient |
 | 0.9.0 | 接入官方 `g78_talent/free_convey?`：推荐阴阳术由 ID 变为名称 + 图标 + **染色说明**；62 个阴阳术全部内置，`0` 空槽位不显示；hero-names 工作流同时抓取并校验四个接口 |
 | 0.8.0 | 接入官方 `g78_mantra/free_convey?`：推荐灵咒由 ID 变为名称 + 图标 + 冷却 + 解锁等级 + **染色技能描述**，点灵咒卡片看官方预览图；14 个灵咒全部内置；hero-names 工作流同时抓取并校验三个接口 |
 | 0.7.1 | 图片网络请求从 HttpURLConnection 迁移到 **OkHttp 5.5.1**（connect/read/call 超时、跟随重定向、连接重试；仍复用同一个 8MB LRU + 失败缓存；R8 自动带 OkHttp consumer rules） |
@@ -349,6 +359,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
   - `parse/Heroes.kt`：只含 `式神ID` → `式神名称` 离线映射（英雄/Ban 显示）
   - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、推荐灵咒、推荐阴阳术、推荐装备、攻略、传记、皮肤、CV；含 142 张式神卡片大头照、142 个头像、710 个技能图标、883 款皮肤的预览/头像 URL、14 个灵咒的名称/图标/预览图/染色描述、62 个阴阳术的名称/图标/染色说明；约 1.0 MB；技能/灵咒/阴阳术文本保留官方颜色标记由客户端渲染；运行时不联网查表，图片显示时才联网加载）
   - 可运行 `scripts/update-heroes.py <free_convey.json> <g78_pics.json> <g78_mantra.json> <g78_talent.json>` 重新生成这两份文件（接口结构或数据变化时需自行调整）
+- **式神胜率榜（实时，不随工作流同步）**：<https://comp-sync.webapp.163.com/g78_op_stat_hero_rank_new_v2/free_convey?hero_type=&limit=200&mode=-127>；字段 `win_rate`（胜率）/ `battle_rate`（出场率）/ `kda` / `avg_kill_cnt`（场均击杀）/ `hero_type`（1 侍 2 巫 3 射 4 忍 5 守 6 祝）/ `dateid`（数据日期）；`callback` 是可选 JSONP 参数，客户端不带它直接拿 JSON。由客户端打开榜单/详情时实时 GET，不嵌入 APK。
 - 该等数据与游戏名称、图片的版权归网易所有，本项目仅将其用于本机图标/Ban 名称与式神详情展示。
 
 ### 式神映射的自动校验 / 更新（GitHub Actions）

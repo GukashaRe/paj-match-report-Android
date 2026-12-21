@@ -25,11 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gukashare.pajlog.data.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 /**
  * 图片加载缓存（OkHttp + BitmapFactory）。
@@ -43,15 +42,6 @@ import java.util.concurrent.TimeUnit
  * 日志与解析结果永远不离开本机。
  */
 object AvatarCache {
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .retryOnConnectionFailure(true)
-        .build()
-
     private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
@@ -71,7 +61,7 @@ object AvatarCache {
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android) paj-log")
                 .header("Accept", "image/*")
                 .build()
-            client.newCall(request).execute().use { response ->
+            NetworkClient.client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     response.body?.bytes()?.let { data -> BitmapFactory.decodeByteArray(data, 0, data.size) }
                 } else {

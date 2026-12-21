@@ -122,12 +122,17 @@ fun PajLogTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun App(c: AppController) {
+    var showHeroRank by remember { mutableStateOf(false) }
+    if (showHeroRank) {
+        HeroRankScreen(onBack = { showHeroRank = false })
+        return
+    }
     val rep = c.report
     if (rep != null) {
         BackHandler { c.closeReport() }
         ReportScreen(rep, onBack = { c.closeReport() })
     } else {
-        HomeScreen(c)
+        HomeScreen(c, onOpenHeroRank = { showHeroRank = true })
     }
 }
 
@@ -135,7 +140,7 @@ fun App(c: AppController) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(c: AppController) {
+fun HomeScreen(c: AppController, onOpenHeroRank: () -> Unit) {
     var customDir by remember { mutableStateOf("") }
     Scaffold(
         topBar = {
@@ -155,6 +160,7 @@ fun HomeScreen(c: AppController) {
         ) {
             ShizukuCard(c)
             c.error?.let { ErrorCard(it) { c.clearError() } }
+            HeroRankEntryCard(onOpenHeroRank)
             OverlayCard(c)
             if (c.shizukuState == ShizukuState.READY) {
                 FilesCard(c)

@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.gukashare.pajlog.data.HeroDetail
 import com.gukashare.pajlog.data.HeroDetailsRepository
 import com.gukashare.pajlog.data.HeroMantraDetail
+import com.gukashare.pajlog.data.HeroRankRepository
 import com.gukashare.pajlog.data.HeroSkillDetail
 import com.gukashare.pajlog.data.HeroSkinDetail
 import com.gukashare.pajlog.data.HeroTalentDetail
@@ -62,6 +64,18 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
     }
     val talents = remember(heroId) {
         detail?.onmyoji?.filter { it != 0 }?.mapNotNull { HeroDetailsRepository.loadTalent(ctx, it.toString()) } ?: emptyList()
+    }
+    // 官方胜率榜数据（缓存内直接用；没有则后台拉一次，失败不影响离线详情）
+    var rankSnapshot by remember(heroId) { mutableStateOf(HeroRankRepository.cached()) }
+    var rankRow by remember(heroId) { mutableStateOf(rankSnapshot?.row(heroId)) }
+    LaunchedEffect(heroId) {
+        if (rankRow == null) {
+            val loaded = runCatching { HeroRankRepository.fetch() }.getOrNull()
+            if (loaded != null) {
+                rankSnapshot = loaded
+                rankRow = loaded.row(heroId)
+            }
+        }
     }
     val dark = isSystemInDarkTheme()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.87f).dp
@@ -117,6 +131,22 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                                 Text("CV：${detail.cv.joinToString(" / ")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
                             }
                         }
+                    }
+                    val rr = rankRow
+                    if (rr != null) {
+                        val snapDate = rankSnapshot?.dateLabel.orEmpty()
+                        val winRank = rankSnapshot?.winRank(heroId)
+                        Text(
+                            buildString {
+                                append("官方数据")
+                                if (snapDate.isNotBlank()) append(" $snapDate")
+                                append("：胜率 ${heroRankPct(rr.winRate)} · 出场率 ${heroRankPct(rr.battleRate)} · KDA ${heroRankDecimal(rr.kda)} · 场均击杀 ${heroRankDecimal(rr.avgKills)}")
+                                if (winRank != null) append(" · 胜率第 $winRank 位")
+                            },
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
 
                     if (detail.skills.isNotEmpty()) {
