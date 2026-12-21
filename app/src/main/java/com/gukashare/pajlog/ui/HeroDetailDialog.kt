@@ -1,5 +1,6 @@
 package com.gukashare.pajlog.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,6 +41,7 @@ import com.gukashare.pajlog.data.HeroSkillDetail
 fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val detail = remember(heroId) { HeroDetailsRepository.load(ctx, heroId) }
+    val dark = isSystemInDarkTheme()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.87f).dp
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Card(
@@ -72,7 +75,7 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
 
                     if (detail.skills.isNotEmpty()) {
                         SectionDivider("技能")
-                        detail.skills.forEach { SkillBlock(it) }
+                        detail.skills.forEach { SkillBlock(it, dark) }
                     }
                     if (detail.baseStats.isNotEmpty() || detail.growthStats.isNotEmpty()) {
                         SectionDivider("基础属性 / 成长")
@@ -118,11 +121,11 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                     }
                     if (detail.guide.isNotBlank()) {
                         SectionDivider("式神攻略")
-                        Text(detail.guide, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(heroMarkup(detail.guide, dark), fontSize = 12.sp, lineHeight = 18.sp)
                     }
                     if (detail.bio.isNotBlank()) {
                         SectionDivider("式神传记")
-                        Text(detail.bio, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text(heroMarkup(detail.bio, dark), fontSize = 12.sp, lineHeight = 18.sp)
                     }
                     if (detail.skins.isNotEmpty()) {
                         SectionDivider("皮肤")
@@ -177,7 +180,7 @@ private fun SectionDivider(title: String) {
 }
 
 @Composable
-private fun SkillBlock(skill: HeroSkillDetail) {
+private fun SkillBlock(skill: HeroSkillDetail, dark: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             "${skill.kind} · ${skill.name}",
@@ -185,11 +188,20 @@ private fun SkillBlock(skill: HeroSkillDetail) {
             fontWeight = FontWeight.SemiBold,
         )
         if (skill.description.isNotBlank()) {
-            Text(skill.description, fontSize = 12.sp, lineHeight = 18.sp)
+            // 保留官方颜色标记：法术伤害紫、物理伤害红、回复绿、控制金等
+            Text(heroMarkup(skill.description, dark), fontSize = 12.sp, lineHeight = 18.sp)
         }
         if (skill.growth.isNotEmpty()) {
+            val growthText = buildAnnotatedString {
+                skill.growth.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) append("  ·  ")
+                    append(label)
+                    append(" ")
+                    append(heroMarkup(value, dark))
+                }
+            }
             Text(
-                skill.growth.joinToString("  ·  ") { "${it.first} ${it.second}" },
+                growthText,
                 fontSize = 10.5.sp,
                 lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.outline,

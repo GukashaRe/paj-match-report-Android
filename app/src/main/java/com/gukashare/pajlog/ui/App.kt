@@ -33,6 +33,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gukashare.pajlog.data.AppController
+import com.gukashare.pajlog.data.GameApps
 import com.gukashare.pajlog.data.LogFileInfo
 import com.gukashare.pajlog.data.ReportData
 import com.gukashare.pajlog.data.ShizukuState
@@ -224,6 +226,7 @@ private fun ShizukuCard(c: AppController) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilesCard(c: AppController) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -239,13 +242,46 @@ private fun FilesCard(c: AppController) {
                 }
             }
             if (c.gameApps.isNotEmpty()) {
-                Text(
-                    "已检测到平安京安装：" + c.gameApps.joinToString("、") { "${it.label}（${it.packageName}）" },
-                    fontSize = 10.5.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (c.gameApps.size == 1) {
+                    Text(
+                        "已检测到平安京安装：" + c.gameApps.joinToString("、") { "${it.label}（${it.packageName}）" },
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Text(
+                        "已检测到 ${c.gameApps.size} 个平安京渠道共存，请选择要读取的渠道：",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        FilterChip(
+                            selected = c.selectedChannel == null,
+                            onClick = { c.selectChannel(null) },
+                            label = { Text("自动（全部）", fontSize = 11.sp) },
+                        )
+                        c.gameApps.forEach { app ->
+                            FilterChip(
+                                selected = c.selectedChannel == app.packageName,
+                                onClick = { c.selectChannel(app.packageName) },
+                                label = { Text("${app.label} · ${channelShortName(app.packageName)}", fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    val selectedLabel = c.selectedChannel?.let { pkg ->
+                        c.gameApps.firstOrNull { it.packageName == pkg }?.let { "${it.label}（${it.packageName}）" } ?: pkg
+                    } ?: "自动（扫描全部已检测渠道；悬浮窗取最新日志）"
+                    Text(
+                        "所选渠道：$selectedLabel；悬浮窗同步跟随此选择，切换后会自动刷新日志。",
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
             }
             if (c.currentDir.isNotEmpty()) {
                 Text(c.currentDir, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -253,14 +289,36 @@ private fun FilesCard(c: AppController) {
             if (c.files.isEmpty()) {
                 if (!c.scanning) Text("没有找到日志文件。可填写下面的自定义目录，或在 Shizuku 中确认已启动后再刷新。", fontSize = 13.sp)
             } else {
-                c.files.forEach { f -> FileRow(f, c.selected.contains(f.path)) { c.toggle(f.path) } }
+                // 自动模式且多渠道共存时，在每个日志下面标出所属渠道，避免同名 log.txt 混淆
+                val showChannel = c.selectedChannel == null && c.gameApps.size > 1
+                c.files.forEach { f ->
+                    val pkg = GameApps.packageFromDir(f.dir)
+                    val app = c.gameApps.firstOrNull { it.packageName == pkg }
+                    val channel = if (showChannel) {
+                        app?.let { "${it.label} · ${channelShortName(it.packageName)}" } ?: pkg
+                    } else {
+                        null
+                    }
+                    FileRow(f, c.selected.contains(f.path), channel) { c.toggle(f.path) }
+                }
             }
         }
     }
 }
 
+private fun channelShortName(pkg: String): String = when (pkg) {
+    "com.netease.moba" -> "官服"
+    "com.netease.moba.huawei" -> "华为"
+    "com.netease.moba.vivo" -> "vivo"
+    "com.netease.moba.oppo" -> "OPPO"
+    "com.netease.moba.mi" -> "小米"
+    "com.netease.moba.bilibili" -> "B站"
+    "com.netease.moba.aligames" -> "九游"
+    else -> pkg.removePrefix("com.netease.moba.").ifEmpty { pkg }
+}
+
 @Composable
-private fun FileRow(f: LogFileInfo, checked: Boolean, onToggle: () -> Unit) {
+private fun FileRow(f: LogFileInfo, checked: Boolean, channel: String? = null, onToggle: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable { onToggle() }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +327,8 @@ private fun FileRow(f: LogFileInfo, checked: Boolean, onToggle: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
-                "${fmtBytes(f.size)} · ${formatMtime(f.mtime)}",
+                "${fmtBytes(f.size)} · ${formatMtime(f.mtime)}" +
+                    (if (!channel.isNullOrBlank()) " · $channel" else ""),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.outline,
             )

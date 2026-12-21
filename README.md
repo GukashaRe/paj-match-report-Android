@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.6.0-informational)]()
+[![Version](https://img.shields.io/badge/version-0.6.1-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.6.0**（versionCode 10）
+- 当前版本：**0.6.1**（versionCode 11）
 
 ## 功能
 
@@ -47,7 +47,8 @@
   - 用 `PackageManager` 读取**本机应用列表（应用名 + 包名）**，按应用名含「平安京」或包名含 `netease.moba` 找出已安装的渠道；界面显示「已检测到平安京安装：应用名（包名）」
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
-- **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、灵咒/阴阳术 ID、推荐装备、式神攻略、传记、皮肤、CV；数据离线内置（来源官方 `free_convey`）
+  - **多渠道共存**：检测到多个平安京安装时，「日志文件」卡片会显示渠道选择器（`自动（全部）` / 各渠道）；切换后立即只列该渠道的日志；自动模式下每条日志标注所属渠道；悬浮窗同步跟随该选择（自动时取最新写入的日志）
+- **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、灵咒/阴阳术 ID、推荐装备、式神攻略、传记、皮肤、CV；**技能描述按官方标记染色**（法术伤害紫、物理伤害红、回复绿、控制金等，浅色/深色主题分别适配可读色）；官方未解析的模板占位符（如 `{damage[1].base}`）已过滤/显示为 `?`；数据离线内置（来源官方 `free_convey`）
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
@@ -258,8 +259,9 @@ app/src/main/java/com/gukashare/pajlog/
 └── ui/
     ├── App.kt                         Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock / OverlayCard
     ├── Avatars.kt                     零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
-    └── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
-app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey 精简，142 位，约 705KB）
+    ├── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
+    └── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
+app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey 精简，142 位，约 720KB）
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
 app/src/main/res/xml/network_security_config.xml   仅 moba.fp.ps.netease.com 允许 http
 app/src/test/java/com/gukashare/pajlog/LogScannerTest.kt
@@ -303,7 +305,8 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
-| 0.6.0 | 点击英雄名 / Ban 名查看式神详情（式神技能、属性/成长、加点、装备、攻略、传记、皮肤、CV）；新增离线 `assets/hero_details.json`（705 KB）；hero-names 工作流同步/校验 `Heroes.kt` + `hero_details.json` |
+| 0.6.1 | 多渠道共存时可选择渠道（自动/指定渠道，悬浮窗同步跟随，日志标注所属渠道）；技能描述按官方标记染色（法术伤害紫/物理伤害红等）；过滤技能成长模板占位符（`{damage[1].base}` 等）并替换描述中未解析占位符 |
+| 0.6.0 | 点击英雄名 / Ban 名查看式神详情（式神技能、属性/成长、加点、装备、攻略、传记、皮肤、CV）；新增离线 `assets/hero_details.json`（约 720 KB）；hero-names 工作流同步/校验 `Heroes.kt` + `hero_details.json` |
 | 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；已配置专属 release 签名 secrets 并重跑发布（证书 SHA-256 `037c953a…`）；`versionName` 与 tag 一致性校验 |
 | 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
@@ -318,7 +321,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 - **式神数据**：网易公开的式神数据接口 <https://comp-sync.webapp.163.com/g78_hero/free_convey>（142 位式神，ID 1001–1156，随工作流每周同步）；
   - `parse/Heroes.kt`：只含 `式神ID` → `式神名称` 离线映射（英雄/Ban 显示）
-  - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、灵咒/阴阳术 ID、推荐装备、攻略、传记、皮肤、CV，约 705 KB；颜色/换行标记已清理；运行时不联网查表）
+  - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、灵咒/阴阳术 ID、推荐装备、攻略、传记、皮肤、CV，约 720 KB；技能描述保留官方颜色标记由客户端渲染，未解析的模板占位符已过滤；运行时不联网查表）
   - 可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成这两份文件（接口结构或数据变化时需自行调整）
 - 该数据与游戏名称的版权归网易所有，本项目仅将其用于本机英雄/Ban 名称展示。
 

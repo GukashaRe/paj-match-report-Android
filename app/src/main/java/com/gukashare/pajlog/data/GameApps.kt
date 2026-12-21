@@ -60,8 +60,37 @@ object GameApps {
         return out.values.sortedWith(compareBy({ it.label }, { it.packageName }))
     }
 
-    /** 候选根目录：检测到的渠道包 + 历史渠道兜底，各取 Android/data 与 Android/media */
-    fun roots(context: Context): List<String> {
+    // ── 多渠道共存时的渠道选择（持久化在 SharedPreferences，供主界面与悬浮窗共用） ──
+
+    private const val PREFS_NAME = "pajlog_settings"
+    private const val KEY_ACTIVE_CHANNEL = "active_channel"
+
+    /** 用户选中的渠道包名；null = 自动（所有已检测到的渠道）。 */
+    fun activePackage(context: Context): String? =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ACTIVE_CHANNEL, null)?.takeIf { it.isNotBlank() }
+
+    fun setActivePackage(context: Context, packageName: String?) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_ACTIVE_CHANNEL, packageName ?: "").apply()
+    }
+
+    /** 从日志目录路径中提取包名，例如 /storage/emulated/0/Android/data/<pkg>/files/... */
+    fun packageFromDir(dir: String): String? =
+        Regex("/Android/(?:data|media)/([^/]+)").find(dir)?.groupValues?.getOrNull(1)
+
+    /**
+     * 候选根目录：
+     *   * onlyPackage 非空（用户选择了某个共存渠道）→ 只取该渠道的 Android/data 与 Android/media
+     *   * 否则（自动）→ 检测到的所有渠道 + 历史渠道兜底
+     */
+    fun roots(context: Context, onlyPackage: String? = null): List<String> {
+        if (!onlyPackage.isNullOrBlank()) {
+            return listOf(
+                "/storage/emulated/0/Android/data/$onlyPackage",
+                "/storage/emulated/0/Android/media/$onlyPackage",
+            )
+        }
         val pkgs = LinkedHashSet<String>()
         for (a in detect(context)) pkgs.add(a.packageName)
         pkgs.addAll(LEGACY_PACKAGES)

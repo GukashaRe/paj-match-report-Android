@@ -77,6 +77,9 @@ class AppController(private val app: Application) {
     /** 由 PackageManager 检测到的平安京安装（应用名 + 包名） */
     var gameApps by mutableStateOf<List<GameApp>>(emptyList())
         private set
+    /** 多渠道共存时用户选中的渠道包名；null = 自动（所有已检测到的渠道） */
+    var selectedChannel by mutableStateOf<String?>(null)
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -123,6 +126,10 @@ class AppController(private val app: Application) {
             false
         }
         gameApps = GameApps.detect(app)
+        // 恢复用户上次选定（或默认自动）的渠道；如果该渠道已卸载则回到自动
+        selectedChannel = GameApps.activePackage(app)?.takeIf { pkg ->
+            gameApps.any { it.packageName == pkg }
+        }
         try {
             Shizuku.addBinderReceivedListenerSticky(binderReceived)
             Shizuku.addBinderDeadListener(binderDead)
@@ -209,7 +216,7 @@ class AppController(private val app: Application) {
      */
     private suspend fun candidateDirs(svc: IPajLogService): List<String> {
         val out = ArrayList<String>()
-        for (root in GameApps.roots(app)) {
+        for (root in GameApps.roots(app, selectedChannel)) {
             val found = try {
                 svc.findLogDirs(root)
             } catch (_: Throwable) {
@@ -266,6 +273,17 @@ class AppController(private val app: Application) {
                 scanning = false
             }
         }
+    }
+
+    /**
+     * 多渠道共存时选择要读取的渠道（包名）；null = 自动（所有已检测到的渠道）。
+     * 选择会写入 SharedPreferences（悬浮窗也会跟随），并立即重新列出日志。
+     */
+    fun selectChannel(packageName: String?) {
+        val chosen = packageName?.takeIf { pkg -> gameApps.any { it.packageName == pkg } }
+        selectedChannel = chosen
+        GameApps.setActivePackage(app, chosen)
+        if (service != null) refreshFiles()
     }
 
     fun toggle(path: String) {

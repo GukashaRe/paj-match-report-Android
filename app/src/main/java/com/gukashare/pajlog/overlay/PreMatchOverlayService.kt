@@ -271,18 +271,28 @@ class PreMatchOverlayService : Service() {
         }
     }
 
-    private var rootsCache: List<String>? = null
+    private var rootsCacheKey: String? = null
+    private var rootsCache: List<String> = emptyList()
 
     /**
      * 每 3 秒轮询时查找当前日志：
-     *   * 根目录来自 GameApps.roots（应用列表里探测到的平安京渠道 + 历史渠道兜底，Android/data 与 Android/media）
+     *   * 根目录来自 GameApps.roots；多渠道共存时跟随用户在首页选择的渠道（未选 = 自动全部）
      *   * 由 Shizuku 服务递归查找含 log*.txt 的目录（findLogDirs），适配不同渠道/机型可能的目录差异
      */
     private fun findLatestLog(svc: IPajLogService): String? {
         var bestPath: String? = null
         var bestScore = -1
         var bestMtime = -1L
-        val roots = rootsCache ?: GameApps.roots(this).also { rootsCache = it }
+        // 渠道选择变化时重建根目录缓存（首页切换渠道后，悬浮窗下一次 tick 即跟随）
+        val activePref = GameApps.activePackage(this)
+        val key = activePref ?: ""
+        if (key != rootsCacheKey) {
+            val installed = GameApps.detect(this)
+            val active = activePref?.takeIf { pkg -> installed.any { it.packageName == pkg } }
+            rootsCache = GameApps.roots(this, active)
+            rootsCacheKey = key
+        }
+        val roots = rootsCache
         for (root in roots) {
             val dirs = try {
                 svc.findLogDirs(root)

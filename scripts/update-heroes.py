@@ -103,6 +103,35 @@ def clean_deep(v):
     return v
 
 
+def clean_growth(g):
+    """过滤技能成长里无法解析的模板占位符（如 {damage[1].base} / {buff[0].attr[0].value}）。
+
+    官方数据里有些成长项只给了模板引用，无法仅凭本数据得到数值；直接不展示这些项，
+    避免界面出现奇怪的 `{...}`。保留其它数值，并原样保留颜色标记供客户端渲染。
+    """
+    if not isinstance(g, dict):
+        return {}
+    out = {}
+    for k, v in g.items():
+        if not isinstance(k, str) or k.strip().lower() in ('', 'null', 'none'):
+            continue
+        if isinstance(v, list):
+            vals = [x for x in v if not (isinstance(x, str) and ('{' in x or '}' in x))]
+            if vals and any(x is not None for x in vals):
+                out[k] = vals
+        else:
+            out[k] = v
+    return out
+
+
+PLACEHOLDER_RE = re.compile(r'\{[^{}]*\}')
+
+
+def clean_description(v):
+    """保留颜色标记，但把官方未解析的模板占位符换成 ?（目前只影响铃彦姬的一个技能描述）。"""
+    return PLACEHOLDER_RE.sub('?', str(v or '')).strip()
+
+
 SKILL_ORDER = ['天生被动', '一技能', '二技能', '三技能', '四技能']
 
 heroes = {}
@@ -121,11 +150,15 @@ for nm, o in data.items():
         skill = {
             'kind': k,
             'name': str(s.get('技能名称') or ''),
-            'desc': clean_text(s.get('技能描述') or ''),
+            # 保留官方颜色标记（#cRRGGBB[...] / #cRRGGBB… #n / #r），
+            # 由客户端 HeroMarkup 渲染成彩色文字（法术伤害紫、物理伤害红等）。
+            'desc': clean_description(s.get('技能描述') or ''),
         }
         growth = s.get('技能成长')
         if isinstance(growth, dict) and growth:
-            skill['growth'] = clean_deep(growth)
+            cleaned_growth = clean_growth(growth)
+            if cleaned_growth:
+                skill['growth'] = cleaned_growth
         skills.append(skill)
 
     skins = []
@@ -150,8 +183,9 @@ for nm, o in data.items():
         'spirits': o.get('推荐灵咒') or [],
         'onmyoji': o.get('推荐阴阳术') or [],
         'equip': clean_deep(o.get('推荐装备') or {}),
-        'bio': clean_text(o.get('式神传记') or ''),
-        'guide': clean_text(o.get('式神攻略') or ''),
+        # 保留原始标记（#r 等由客户端渲染成换行）；传记/攻略无颜色标记。
+        'bio': str(o.get('式神传记') or ''),
+        'guide': str(o.get('式神攻略') or ''),
         'skins': skins,
     }
 
