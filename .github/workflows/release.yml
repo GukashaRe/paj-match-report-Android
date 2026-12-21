@@ -44,13 +44,22 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub-hosted runner 已预装 Android SDK / cmdline-tools；不再用 android-actions/setup-android
+      # （该 action v3 会调用已被移除的 `sdkmanager tools` 包，在 ubuntu-26.04 镜像上会失败）。
       - name: Install Android SDK Platform 37.1 and build-tools 36
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
+          set -euo pipefail
+          SDKROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>} SDKROOT=$SDKROOT"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(ls -d "$SDKROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n1 || true)"
+          fi
+          echo "sdkmanager=$SDKMANAGER"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools"
 
       # 可选：如果仓库设置了签名 secrets（见 README「自动发布」），使用稳定的 release 签名；
       # 否则回退 debug 签名（每次 runner 的 debug key 不同，属于自用构建）。
