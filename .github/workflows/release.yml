@@ -75,6 +75,9 @@ jobs:
             echo "No ANDROID_KEYSTORE_BASE64 secret - release will use debug signing"
           fi
 
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
       - name: Run unit tests
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
