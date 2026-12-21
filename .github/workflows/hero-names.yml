@@ -70,7 +70,7 @@ jobs:
           ids = [int(i) for i, _ in pairs]
           assert len(ids) == len(set(ids)), 'duplicate hero ids in Heroes.kt'
           assert all(name.strip() for _, name in pairs), 'empty hero name in Heroes.kt'
-          for wanted in ('1022', '1076', '1135'):
+          for wanted in (1022, 1076, 1135):
               assert wanted in ids, f'missing expected hero id {wanted}'
           print('Heroes.kt entries:', len(pairs))
           PY
