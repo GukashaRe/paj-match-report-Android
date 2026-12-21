@@ -1,0 +1,106 @@
+# 平安京对局档案（Android · Kotlin + Jetpack Compose）
+
+用 **Shizuku** 以只读 shell 身份读取《决战！平安京》写在 `Android/data` 下的客户端对数日志，
+在手机上离线解析并展示对局档案。纯 Kotlin + Jetpack Compose，不注入、不修改游戏、不 root、无网络权限。
+
+> 个人复盘工具，非官方；仅用于赛后查看自己设备上的日志。
+
+## 截图
+
+| 首页（Shizuku 状态 + 日志选择） | 报告（总览 + 对局列表） | 对局详情（展开） |
+|---|---|---|
+| ![home](docs/screenshots/home.png) | ![report](docs/screenshots/report.png) | ![detail](docs/screenshots/detail.png) |
+
+## 功能（v0.1.0）
+
+- Shizuku 状态检测 / 权限申请 / 一键打开 Shizuku 管理器
+- 通过 Shizuku **UserService**（运行在 uid=2000 的 shell 进程）列出候选游戏日志目录、
+  分块读取 `log*.txt`（单次 256KB，避开 Binder 事务上限）
+- 自动扫描常见渠道包名：`com.netease.moba.huawei`、`com.netease.moba`、`.vivo`、`.oppo`、`.mi`、`.bilibili`、`.aligames`；
+  支持填自定义目录
+- 纯 Kotlin 日志解析（桌面版 `paj-match-report` 的 `logparse` / `pyval` / `aggregate` 移植）：
+  - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid
+  - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
+  - 网络：KCP 卡顿次数/累计/最长、RTT 均值/峰值、建链、重连、断连原因
+  - 体验：加载 FPS（avg/med/jank/freeze/最差单帧）、热状态、信号/快捷语、投降轮次与最高票、打字发言
+  - 匹配：等待时间、取消次数、匹配成功与 `map_guid` 的关联
+- 汇总：局数/胜负/胜率、真人局/人机局、KCP 合计、最差网络局、平均隐藏分/匹配分、平均时长、每日汇总
+- 多文件：按 `map_guid` 去重、按日期/时刻排序、重编号
+- 本地状态：选择变化即时反映；返回后保留报告；解析进度条
+
+尚未移植到 UI 的桌面版报告：S 组 vs 非 S 组 z 检验、隐藏分冻结、趋势 sparkline、玩家相遇、实验分组分布等（解析层字段已就绪，见 `parse/Stats.kt` 的扩展点）。
+
+## 构建
+
+要求：Android Studio（或 JDK 17+）、Android SDK Platform **37.1**（Compose BOM 2026.12 要求 compileSdk 37.1）、
+Build-Tools 36+。`gradle.properties` / `app/build.gradle.kts` 固定了 AGP 9.5.3、Gradle 9.9.4、Kotlin 2.5.0、Compose BOM 2026.12.00。
+
+1. 用 Android Studio 打开本目录，等待 Gradle Sync；首次会自动下载依赖。
+2. 或命令行（Windows）：
+
+```powershell
+$env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"   # 或任意 JDK 17+
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat :app:assembleRelease                # 产物：app\build\outputs\apk\release\app-release.apk
+.\gradlew.bat :app:testDebugUnitTest             # 单元测试（含真实日志对照，见下）
+```
+
+依赖镜像已配置：`settings.gradle.kts` 优先阿里云（gradle-plugin / google / public），回退 google()/mavenCentral()；
+Gradle Wrapper 下载走腾讯云镜像（`gradle/wrapper/gradle-wrapper.properties`）。
+release 构建使用 debug 签名（`signingConfig = debug`），方便自用直接安装；正式发布请自备签名。
+
+## 使用
+
+1. 手机上安装 [Shizuku](https://shizuku.rikka.app/) 并按官方指引启动（Android 11+ 可「无线调试」启动；每次重启后需要重新启动 Shizuku）。
+2. 打开本应用 → 点「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
+3. 授权后应用会绑定只读 UserService 并自动列出 `log*.txt`（默认全选）。
+4. 点「读取并分析」→ 进入「对局报告」：顶部总览，多天时出现每日汇总，对局卡片点开看详情（服务器、网络、10 人明细、个人定位）。
+
+## 架构
+
+```
+app/src/main/java/com/gukashare/pajlog/
+├── MainActivity.kt                  入口（ComponentActivity + setContent）
+├── shell/PajLogService.kt           Shizuku UserService：运行在 shell 进程，只读 listDir / readChunk
+├── data/AppController.kt            Compose 状态机：Shizuku 权限/绑定/读文件/解析进度/报告
+├── parse/
+│   ├── PV.kt                        Python 字面量解析（pyval.rs 移植）
+│   ├── Models.kt                    Player / Match / Conn / NetStat / FpsStat
+│   ├── LogScanner.kt                逐行事件识别 + 按窗口归属（scan.rs 移植）
+│   ├── Stats.kt                     合并去重、总览、每日汇总、个人定位
+│   └── Format.kt                    时间/数字格式化与均值
+└── ui/App.kt                        Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock
+app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
+app/src/test/java/.../LogScannerTest.kt
+```
+
+**Shizuku 交互**（`AppController` + `PajLogService`）：
+
+- `Shizuku.pingBinder()` 判断服务是否在运行；`checkSelfPermission()` / `requestPermission()` 申请 API 权限；
+  `ShizukuProvider` 由 `dev.rikka.shizuku:provider` 提供（manifest 已声明，API permission 由库合并）。
+- 读取走 `Shizuku.bindUserService(UserServiceArgs(ComponentName(packageName, PajLogService::class.java.name)).daemon(false).processNameSuffix("log").version(1), conn)`。
+- UserService 进程由 Shizuku 以 shell 身份拉起，所以可以直接 `File("/storage/emulated/0/Android/data/...")`；
+  它不执行任何 shell 命令，只提供 `listDir` 和 `readChunk`（只读，无写入/删除/执行）。
+- AIDL 方法全部带 id；`destroy() = 16777114` 是 Shizuku 约定。
+- 读文件：`readChunk(path, offset, 256*1024)` 循环拼接 → UTF-8 解码（去 BOM）→ 解析。
+
+**解析**与桌面版 `paj-match-report` 的事件/口径一致（见其 `docs/ARCHITECTURE.md`）。差异：单文件扫描（不分块并行）、
+`myGuid` 取合并后第一局的 guid；实验组/组队字段已解析并展示在详情里。比较明确的单位：隐藏分取 `model_rank_elo`（0 视为无数据）；
+真人/人机局 = 敌方是否全部 `is_robot`；KCP 卡顿同口径（`inNet` = 开局−2s 到结束+15s）。
+
+## 测试
+
+`LogScannerTest`：
+
+- `pythonLiteralParserHandlesLogShapes`：Python 字面量解析（单引号、True/None、\u 转义等）
+- `realLogParityWithDesktopCli`：读取 12-04 测试日志（优先环境变量 `PAJ_TEST_LOG`，否则 `../../2026年12月5日00点19分.txt`），
+  断言与桌面 CLI 输出一致：4 局、3 胜 1 负、英雄 1022/1135/1039/1076、匹配等待 23/48/19/1s、
+  第 2 局投降 3 轮最高 5 票、打字 9 条 90 字等。找不到日志时自动跳过（Assume）。
+
+## 已知限制 / 待办
+
+- 需要 Shizuku 在运行（重启后要重新启动；HarmonyOS NEXT 无 ADB 不可用）。
+- 很多 OEM 的 `Android/data` 读取行为有差异；首次使用先确认日志目录可列出。
+- 未做 SAF 导入兜底；未做缓存/增量解析；解析在内存中完成（单文件几 MB 无压力）。
+- 日志格式若变化，解析会漏字段而不是崩溃（缺省显示 `—`）。
+- 依赖镜像若全部不可达，会自动回退官方仓库（`settings.gradle.kts`）。

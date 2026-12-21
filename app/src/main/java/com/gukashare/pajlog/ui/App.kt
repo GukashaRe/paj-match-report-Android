@@ -1,0 +1,515 @@
+package com.gukashare.pajlog.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gukashare.pajlog.data.AppController
+import com.gukashare.pajlog.data.LogFileInfo
+import com.gukashare.pajlog.data.ReportData
+import com.gukashare.pajlog.data.ShizukuState
+import com.gukashare.pajlog.parse.DayStat
+import com.gukashare.pajlog.parse.Match
+import com.gukashare.pajlog.parse.Player
+import com.gukashare.pajlog.parse.Summary
+import com.gukashare.pajlog.parse.eloPosition
+import com.gukashare.pajlog.parse.fmtBytes
+import com.gukashare.pajlog.parse.fmtDur
+import com.gukashare.pajlog.parse.fmtNum
+import com.gukashare.pajlog.parse.shortDate
+import com.gukashare.pajlog.parse.teamElo
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+// ───────────────────────────── 主题 ─────────────────────────────
+
+private val LightColors = lightColorScheme(
+    primary = Color(0xFF1F5C52),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFD5EBE4),
+    onPrimaryContainer = Color(0xFF0B2E27),
+    secondary = Color(0xFF8A5B12),
+    secondaryContainer = Color(0xFFFFE8C2),
+    onSecondaryContainer = Color(0xFF3B2500),
+    background = Color(0xFFF7F8F6),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFE9EFEB),
+    outline = Color(0xFF8B9A93),
+    error = Color(0xFFB3261E),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF93D4C5),
+    onPrimary = Color(0xFF00382F),
+    primaryContainer = Color(0xFF1D4F45),
+    onPrimaryContainer = Color(0xFFC0EDE2),
+    secondary = Color(0xFFF2BE6A),
+    secondaryContainer = Color(0xFF5B4218),
+    onSecondaryContainer = Color(0xFFFFE5BD),
+    background = Color(0xFF111513),
+    surface = Color(0xFF171D1A),
+    surfaceVariant = Color(0xFF232C27),
+)
+
+@Composable
+fun PajLogTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
+}
+
+// ───────────────────────────── 根 ─────────────────────────────
+
+@Composable
+fun App(c: AppController) {
+    val rep = c.report
+    if (rep != null) {
+        BackHandler { c.closeReport() }
+        ReportScreen(rep, onBack = { c.closeReport() })
+    } else {
+        HomeScreen(c)
+    }
+}
+
+// ───────────────────────────── 首页 ─────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(c: AppController) {
+    var customDir by remember { mutableStateOf("") }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("平安京对局档案", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        }
+    ) { pad ->
+        Column(
+            modifier = Modifier
+                .padding(pad)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ShizukuCard(c)
+            c.error?.let { ErrorCard(it) { c.clearError() } }
+            if (c.shizukuState == ShizukuState.READY) {
+                FilesCard(c)
+                CustomDirRow(customDir, { customDir = it }) {
+                    if (customDir.isNotBlank()) c.refreshFiles(customDir)
+                }
+                Button(
+                    onClick = { c.analyze() },
+                    enabled = c.serviceReady && !c.parsing && c.selected.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Text(if (c.parsing) "正在分析…" else "读取并分析（${c.selected.size} 个文件）", fontWeight = FontWeight.Bold)
+                }
+                if (c.parsing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text(c.progress, fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+                }
+            }
+            PrivacyNote()
+        }
+    }
+}
+
+@Composable
+private fun ShizukuCard(c: AppController) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("① Shizuku 只读读取", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            when (c.shizukuState) {
+                ShizukuState.NOT_RUNNING -> {
+                    Text(
+                        "未检测到运行中的 Shizuku。请先安装并启动 Shizuku（Android 11+ 可用无线调试启动），再回来点刷新。",
+                        fontSize = 14.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (c.shizukuInstalled) {
+                            Button(onClick = { c.openShizuku() }) { Text("打开 Shizuku") }
+                        } else {
+                            Text("未安装 Shizuku 管理器", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                        }
+                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                    }
+                }
+
+                ShizukuState.NEED_PERMISSION -> {
+                    Text("Shizuku 正在运行，本应用还没有获得 API 权限。", fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { c.requestPermission() }) { Text("授予 Shizuku 权限") }
+                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                    }
+                }
+
+                ShizukuState.READY -> {
+                    Text("已授权 · " + if (c.serviceReady) "只读读取服务已连接" else "正在连接读取服务…", fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                        if (c.shizukuInstalled) {
+                            TextButton(onClick = { c.openShizuku() }) { Text("打开 Shizuku") }
+                        }
+                    }
+                }
+            }
+            Text(
+                "只读取游戏写在 Android/data 下的日志文件（通过 shell 身份）。不注入、不修改游戏、不 root。",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilesCard(c: AppController) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("② 日志文件", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.width(8.dp))
+                if (c.scanning) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.weight(1f))
+                if (c.files.isNotEmpty()) {
+                    TextButton(onClick = { c.selectAll() }) { Text("全选") }
+                    TextButton(onClick = { c.clearSelection() }) { Text("全不选") }
+                }
+            }
+            if (c.currentDir.isNotEmpty()) {
+                Text(c.currentDir, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (c.files.isEmpty()) {
+                if (!c.scanning) Text("没有找到日志文件。可填写下面的自定义目录，或在 Shizuku 中确认已启动后再刷新。", fontSize = 13.sp)
+            } else {
+                c.files.forEach { f -> FileRow(f, c.selected.contains(f.path)) { c.toggle(f.path) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileRow(f: LogFileInfo, checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onToggle() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Column(Modifier.weight(1f)) {
+            Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(
+                "${fmtBytes(f.size)} · ${formatMtime(f.mtime)}",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        }
+    }
+}
+
+private fun formatMtime(ms: Long): String =
+    if (ms <= 0) "—" else SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+
+@Composable
+private fun CustomDirRow(value: String, onChange: (String) -> Unit, onScan: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text("自定义日志目录（可选）") },
+            placeholder = { Text("/storage/emulated/0/Android/data/…/files/Netease/moba") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onScan() }),
+        )
+        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onScan, enabled = value.isNotBlank()) { Text("扫描此目录") }
+        }
+    }
+}
+
+@Composable
+private fun ErrorCard(text: String, onDismiss: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(text, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("知道了") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyNote() {
+    Text(
+        "隐私：所有解析都在本机完成，应用没有申请网络权限，日志不会上传。\n" +
+            "Shizuku 仅用于以 shell 身份读取日志文件的 Android/data 目录。\n" +
+            "本工具只用于赛后个人复盘，非官方工具。",
+        fontSize = 11.sp,
+        color = MaterialTheme.colorScheme.outline,
+    )
+}
+
+// ───────────────────────────── 报告页 ─────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReportScreen(report: ReportData, onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("对局报告", fontWeight = FontWeight.Bold) },
+                navigationIcon = { TextButton(onClick = onBack) { Text("‹ 返回") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        }
+    ) { pad ->
+        LazyColumn(
+            modifier = Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { SummaryCard(report.summary) }
+            if (report.days.size > 1) {
+                item { SectionTitle("每日汇总") }
+                items(report.days, key = { "day-" + it.date }) { DayRow(it) }
+            }
+            item { SectionTitle("对局列表 · ${report.matches.size} 局") }
+            items(report.matches, key = { it.seq }) { m -> MatchCard(m, report.myGuid) }
+            if (report.problems.isNotEmpty()) {
+                item { ProblemsCard(report.problems) }
+            }
+            item {
+                Text(
+                    "解析自：${report.files.joinToString("、")}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            item { PrivacyNote() }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun StatBlock(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+@Composable
+private fun SummaryCard(s: Summary) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                StatBlock("局数", s.total.toString(), Modifier.weight(1f))
+                StatBlock("战绩", "${s.wins} 胜 ${s.losses} 负", Modifier.weight(1.4f))
+                StatBlock(
+                    "胜率",
+                    if (s.wins + s.losses > 0) "${Math.round(s.wins * 100.0 / (s.wins + s.losses))}%" else "—",
+                    Modifier.weight(1f),
+                )
+            }
+            HorizontalDivider()
+            InfoLine("真人局 ${s.humanGames} · 人机局 ${s.aiGames}")
+            InfoLine("KCP 卡顿 ${s.stuckCount} 次 / ${String.format("%.1f", s.stuckSeconds)} 秒" +
+                if (s.worstSeq != null) " · 最差第 ${s.worstSeq} 局（${s.worstCount} 次）" else "")
+            InfoLine("平均隐藏分 我方 ${fmtNum(s.avgAllyElo)} / 敌方 ${fmtNum(s.avgEnemyElo)}")
+            InfoLine("平均匹配分 我方 ${fmtNum(s.avgAllyMatch)} / 敌方 ${fmtNum(s.avgEnemyMatch)}")
+            s.avgDurationSecs?.let { InfoLine("平均对局时长 ${fmtDur(it)}") }
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(text: String) {
+    Text(text, fontSize = 13.sp)
+}
+
+@Composable
+private fun DayRow(d: DayStat) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(shortDate(d.date).ifEmpty { d.date }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("${d.games} 局 · ${d.wins} 胜 ${d.losses} 负 · 真人/人机 ${d.humanGames}/${d.aiGames}", fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${d.eloFirst?.let { Math.round(it).toString() } ?: "—"} → ${d.eloLast?.let { Math.round(it).toString() } ?: "—"}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("平均卡顿 ${String.format("%.0f", d.avgStuck)} 次", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultBadge(win: Boolean?) {
+    val text = when (win) { true -> "胜"; false -> "负"; null -> "—" }
+    val bg = when (win) { true -> Color(0xFF1F7A5C); false -> Color(0xFFB3453B); null -> Color(0xFF7A7A7A) }
+    BoxedBadge(text, bg)
+}
+
+@Composable
+private fun BoxedBadge(text: String, bg: Color) {
+    Card(colors = CardDefaults.cardColors(containerColor = bg)) {
+        Text(text, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    }
+}
+
+@Composable
+private fun MatchCard(m: Match, myGuid: String) {
+    var expanded by remember(m.seq) { mutableStateOf(false) }
+    val (allyElo, enemyElo) = remember(m.seq) { teamElo(m) }
+    Card(modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("第 ${m.seq} 局", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.width(8.dp))
+                ResultBadge(m.win)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    (if (m.date.isNotEmpty()) shortDate(m.date) + " " else "") + m.time.take(8),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            Text("时长 ${m.durationSecs?.let { fmtDur(it) } ?: "—"} · 英雄 ${m.heroId ?: "—"}" +
+                (if (m.bans.isNotEmpty()) " · Ban ${m.bans.joinToString("/")}" else ""), fontSize = 13.sp)
+            Text("隐藏分 ${fmtNum(m.me()?.elo())} · 我方均 ${fmtNum(allyElo)} · 敌方均 ${fmtNum(enemyElo)}", fontSize = 13.sp)
+            Text(
+                "KCP 卡顿 ${m.net.count} 次 / ${String.format("%.1f", m.net.totalMs / 1000.0)} s" +
+                    (if (m.net.rttN > 0) " · RTT均值 ${String.format("%.0f", m.net.rttSum / m.net.rttN)} / 峰值 ${String.format("%.0f", m.net.rttMax)} ms" else "") +
+                    (if (m.matchWaitSecs != null) " · 匹配 ${String.format("%.0f", m.matchWaitSecs)} s（取消 ${m.matchCancels}）" else ""),
+                fontSize = 12.sp,
+            )
+            Text("信号 ${m.signals ?: "—"} · 打字 ${if (m.typeMsgs > 0) "${m.typeMsgs} 条/${m.typeChars} 字" else "—"} · 投降 ${m.surrenderRounds} 轮", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+            Text(if (expanded) "收起 ▴" else "展开详情 ▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+
+            if (expanded) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Text("战斗服 ${m.battleIp}:${m.gatePort} · cid ${m.cid} · subid ${m.subid}", fontSize = 12.sp)
+                Text("实例 ${m.serverName} · 地图 ${m.mapName} (match_id ${m.matchId})", fontSize = 12.sp)
+                Text("加载 ${m.loadSecs?.let { String.format("%.1f", it) } ?: "—"} s · 热状态 ${m.thermalMax ?: "—"} 级" +
+                    (if (m.closeReasons.isNotEmpty()) " · 异常断连 ${m.closeReasons.size} 次 · 正常 ${m.closeNormal} 次" else " · 断连正常 ${m.closeNormal} 次"), fontSize = 12.sp)
+                m.fps?.let { f ->
+                    Text("加载 FPS 平均 ${String.format("%.0f", f.avg)} / 中位 ${String.format("%.0f", f.med)} · jank ${String.format("%.1f", f.jank)}% · freeze ${String.format("%.1f", f.freeze)}% · 最差单帧 ${String.format("%.0f", f.longest)} ms", fontSize = 12.sp)
+                }
+                if (m.quickChat.isNotEmpty()) {
+                    Text("快捷语 ${m.quickChat.joinToString(" ") { "${it.first}×${it.second}" }}", fontSize = 12.sp)
+                }
+                if (m.natMap.isNotEmpty()) {
+                    Text("中继节点 ${m.natMap.joinToString(" · ") { "${it.first} ${it.second}" }}", fontSize = 12.sp)
+                }
+                val pos = eloPosition(m, myGuid)
+                Text(
+                    "定位：我 ${fmtNum(pos.mine)} / 队伍均 ${fmtNum(pos.teamMean)} / 敌方均 ${fmtNum(pos.enemyMean)} / 全桌均 ${fmtNum(pos.tableMean)} / 敌方最弱 ${fmtNum(pos.enemyMin)}" +
+                        if (pos.notWeakerThanEnemyMin == true) " ✓" else "",
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                )
+
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                TeamBlock("我方", m.allies, myGuid)
+                TeamBlock("敌方", m.enemies, myGuid)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamBlock(title: String, players: List<Player>, myGuid: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        players.forEach { p ->
+            val mine = p.guid == myGuid
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (mine) "▶ " else "") + p.name + if (p.isRobot) "（人机）" else "",
+                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "段位 ${p.rankLevel?.toInt() ?: "—"} · 段位分 ${fmtNum(p.rankScore)} · 匹配分 ${fmtNum(p.matchScore)} · 实验 ${p.expTags()}" +
+                            (if (p.groupGuid.isNotEmpty() && p.rated()) " · 组队" else ""),
+                        fontSize = 10.sp, color = MaterialTheme.colorScheme.outline,
+                    )
+                }
+                Text("隐藏分 ${fmtNum(p.modelRankElo)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProblemsCard(problems: List<String>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("解析告警（${problems.size}）", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            problems.take(12).forEach { Text("· $it", fontSize = 11.sp) }
+        }
+    }
+}
