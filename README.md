@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.6.1-informational)]()
+[![Version](https://img.shields.io/badge/version-0.7.0-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.6.1**（versionCode 11）
+- 当前版本：**0.7.0**（versionCode 12）
 
 ## 功能
 
@@ -48,7 +48,7 @@
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
   - **多渠道共存**：检测到多个平安京安装时，「日志文件」卡片会显示渠道选择器（`自动（全部）` / 各渠道）；切换后立即只列该渠道的日志；自动模式下每条日志标注所属渠道；悬浮窗同步跟随该选择（自动时取最新写入的日志）
-- **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、灵咒/阴阳术 ID、推荐装备、式神攻略、传记、皮肤、CV；**技能描述按官方标记染色**（法术伤害紫、物理伤害红、回复绿、控制金等，浅色/深色主题分别适配可读色）；官方未解析的模板占位符（如 `{damage[1].base}`）已过滤/显示为 `?`；数据离线内置（来源官方 `free_convey`）
+- **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、灵咒/阴阳术 ID、推荐装备、式神攻略、传记、皮肤、CV；**技能描述按官方标记染色**（法术伤害紫、物理伤害红、回复绿、控制金等，浅色/深色主题分别适配可读色）；官方未解析的模板占位符（如 `{damage[1].base}`）已过滤/显示为 `?`；并显示**式神大头照/立绘**（256×512 卡片图）、每个技能的**官方缩略图**、全部**皮肤预览缩略图**（点缩略图可看大图）——图片 URL 来自官方 `g78_pics` 映射，加载需联网（HTTPS CDN），失败显示首字占位；数据离线内置（来源官方 `free_convey` + `g78_pics`）
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
@@ -92,9 +92,15 @@
 
 ### 式神详情（点击英雄 / Ban 名）
 
-对局卡片里的英雄名和 Ban 名都带下划线，点一下即可查看该式神的官方详情（离线内置）：
+对局卡片里的英雄名和 Ban 名都带下划线，点一下即可查看该式神的官方详情（文本离线内置，图片联网加载）：
 
 ![hero detail](docs/screenshots/hero_detail.png)
+
+皮肤预览缩略图（可横向滑动；点缩略图看大图）：
+
+![hero skins](docs/screenshots/hero_skins.png)
+
+![hero skin preview](docs/screenshots/hero_skin_preview.png)
 
 ## 下载与安装
 
@@ -128,7 +134,7 @@
 |---|---|
 | `moe.shizuku.manager.permission.API_V23` | Shizuku API 权限（用户在 Shizuku 弹窗手动授予；只读日志文件） |
 | `QUERY_ALL_PACKAGES` | **仅本机**读取应用列表（应用名 + 包名），识别各渠道平安京安装并定位其日志目录；不上传 |
-| `INTERNET` | **仅**加载游戏官方 CDN 上的玩家头像图片（`moba.fp.ps.netease.com`）；`network_security_config` 只对该域名放行 http 明文；没有网络也不影响解析 |
+| `INTERNET` | **仅**加载官方 CDN 图片：玩家头像（`moba.fp.ps.netease.com`，允许 http 明文）以及式神大头照/技能图标/皮肤预览（`yysmoba.fp.ps.netease.com` HTTPS）；没有网络不影响解析与详情文本，图片显示占位 |
 | `SYSTEM_ALERT_WINDOW` | 赛前悬浮窗（悬浮球 / 面板） |
 | `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS` | 悬浮窗前台服务与通知栏常驻提示（可随时停止） |
 
@@ -260,8 +266,9 @@ app/src/main/java/com/gukashare/pajlog/
     ├── App.kt                         Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock / OverlayCard
     ├── Avatars.kt                     零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
     ├── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
-    └── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
-app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey 精简，142 位，约 720KB）
+    ├── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
+    └── RemoteImage.kt                 远程图片（式神大头照/技能图标/皮肤预览），复用头像 LRU 缓存
+app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey + g78_pics 精简，142 位，含图片 URL，约 1.0MB）
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
 app/src/main/res/xml/network_security_config.xml   仅 moba.fp.ps.netease.com 允许 http
 app/src/test/java/com/gukashare/pajlog/LogScannerTest.kt
@@ -294,7 +301,8 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 - 没有 SAF 导入兜底；没有持久化缓存/增量解析（解析在内存完成，单文件几 MB 无压力）。
 - 赛前悬浮窗是前台服务（通知栏常驻，可停止）；应用进程被系统杀死后悬浮窗随即结束。
-- 头像网络仅允许 `moba.fp.ps.netease.com` 的明文 http；离线/加载失败自动回退昵称首字。数字 `icon` 没有对应 URL，也显示首字。
+- 玩家头像网络仅允许 `moba.fp.ps.netease.com` 的明文 http；离线/加载失败自动回退昵称首字。数字 `icon` 没有对应 URL，也显示首字。
+- 式神大头照、技能图标、皮肤预览图来自官方 CDN `yysmoba.fp.ps.netease.com`（HTTPS）；无网络或加载失败时大头照/皮肤显示名称首字、技能图标留空，不影响详情文本。
 - 悬浮窗只监听当前最新日志文件（优先 `log.txt`，否则最新修改的 `log*.txt`）的新增内容；日志轮转/截断会从头重读。
 - 位置/补位字段（`tendency` / `tendency_main` / `tendency_used` / `recommend_positions` / `is_fill_in`）只显示原始数值，不解释位掩码含义。
 - 应用列表探测需要 `QUERY_ALL_PACKAGES`；没有检测到时仍尝试历史渠道目录，也可手动填目录。递归查找上限 6 层 / 4000 项 / 8 个目录。
@@ -305,6 +313,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.7.0 | 式神详情新增式神大头照/立绘、技能缩略图、皮肤预览图（点开大图）；图片 URL 来自官方 `g78_pics/api?` 的 path_dict HTTPS 映射；hero-names 工作流同时抓取并校验两个接口；`hero_details.json` 约 1.0 MB |
 | 0.6.1 | 多渠道共存时可选择渠道（自动/指定渠道，悬浮窗同步跟随，日志标注所属渠道）；技能描述按官方标记染色（法术伤害紫/物理伤害红等）；过滤技能成长模板占位符（`{damage[1].base}` 等）并替换描述中未解析占位符 |
 | 0.6.0 | 点击英雄名 / Ban 名查看式神详情（式神技能、属性/成长、加点、装备、攻略、传记、皮肤、CV）；新增离线 `assets/hero_details.json`（约 720 KB）；hero-names 工作流同步/校验 `Heroes.kt` + `hero_details.json` |
 | 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；已配置专属 release 签名 secrets 并重跑发布（证书 SHA-256 `037c953a…`）；`versionName` 与 tag 一致性校验 |
@@ -319,17 +328,19 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 ## 数据来源
 
-- **式神数据**：网易公开的式神数据接口 <https://comp-sync.webapp.163.com/g78_hero/free_convey>（142 位式神，ID 1001–1156，随工作流每周同步）；
+- **式神数据**：网易公开的两个接口，随工作流每周同步：
+  - <https://comp-sync.webapp.163.com/g78_hero/free_convey>：142 位式神（ID 1001–1156）的名称 / 定位 / 属性 / 技能 / 装备 / 皮肤等
+  - <https://comp-sync.webapp.163.com/g78_pics/api?>：`path_dict` 资源相对路径 → CDN 图片 URL（`https://yysmoba.fp.ps.netease.com/...`），用于式神卡片大头照 / 头像、技能缩略图、皮肤预览图 / 头像
   - `parse/Heroes.kt`：只含 `式神ID` → `式神名称` 离线映射（英雄/Ban 显示）
-  - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、灵咒/阴阳术 ID、推荐装备、攻略、传记、皮肤、CV，约 720 KB；技能描述保留官方颜色标记由客户端渲染，未解析的模板占位符已过滤；运行时不联网查表）
-  - 可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成这两份文件（接口结构或数据变化时需自行调整）
-- 该数据与游戏名称的版权归网易所有，本项目仅将其用于本机英雄/Ban 名称展示。
+  - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、灵咒/阴阳术 ID、推荐装备、攻略、传记、皮肤、CV；含 142 张式神卡片大头照、142 个头像、710 个技能图标、883 款皮肤的预览/头像 URL；约 1.0 MB；技能描述保留官方颜色标记由客户端渲染；运行时不联网查表，图片显示时才联网加载）
+  - 可运行 `scripts/update-heroes.py <free_convey.json> <g78_pics.json>` 重新生成这两份文件（接口结构或数据变化时需自行调整）
+- 该等数据与游戏名称、图片的版权归网易所有，本项目仅将其用于本机图标/Ban 名称与式神详情展示。
 
 ### 式神映射的自动校验 / 更新（GitHub Actions）
 
 `.github/workflows/hero-names.yml`：
 
-- **定时**：每周一 02:37 UTC（北京时间 10:37）抓取官方 `free_convey` JSON → 运行 `scripts/update-heroes.py` 重新生成 `Heroes.kt` **和** `assets/hero_details.json` → 校验（≥100 位、ID 唯一、名称非空、已知 ID 1022/1076/1135 存在；详情 142 位、关键式神有名称/技能/属性）
+- **定时**：每周一 02:37 UTC（北京时间 10:37）抓取官方 `free_convey` 与 `g78_pics/api?` JSON → 运行 `scripts/update-heroes.py free_convey.json g78_pics.json` 重新生成 `Heroes.kt` **和** `assets/hero_details.json` → 校验（≥100 位、ID 唯一、名称非空、已知 ID 1022/1076/1135 存在；详情 142 位、关键式神有名称/技能/属性/大头照/技能图标/皮肤图）
 - **有变化**：`schedule` / 手动 `workflow_dispatch` 时自动以 `github-actions[bot]` 提交并推送到 `main`（`chore(heroes): 同步网易式神数据（自动更新）`）；无变化则 no-op
 - **手动运行**：Actions 页面选 **Hero names sync → Run workflow**
 - **PR 校验**：改动 `Heroes.kt` / `hero_details.json` / `scripts/update-heroes.py` / 本工作流的 PR 会重新抓取并比对；若任一份已过期则检查失败并提示更新命令

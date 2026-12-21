@@ -1,16 +1,22 @@
 package com.gukashare.pajlog.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
@@ -18,13 +24,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -32,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.gukashare.pajlog.data.HeroDetail
 import com.gukashare.pajlog.data.HeroDetailsRepository
 import com.gukashare.pajlog.data.HeroSkillDetail
+import com.gukashare.pajlog.data.HeroSkinDetail
 
 /**
  * 点击对局卡片里的式神名 / Ban 名后弹窗展示的式神详情。
@@ -43,6 +57,7 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
     val detail = remember(heroId) { HeroDetailsRepository.load(ctx, heroId) }
     val dark = isSystemInDarkTheme()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.87f).dp
+    var previewSkin by remember { mutableStateOf<HeroSkinDetail?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Card(
             modifier = Modifier
@@ -61,16 +76,38 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                     Text("没有找到 ID 为 $heroId 的式神详情数据。", fontSize = 13.sp)
                 } else {
                     Header(detail, onDismiss)
-                    MetaLine(detail)
-                    if (detail.scores.isNotEmpty()) {
-                        Text(
-                            detail.scores.joinToString(" · ") { "${it.first} ${it.second}" },
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                    Row(verticalAlignment = Alignment.Top) {
+                        val portraitUrl = detail.images.card.ifBlank {
+                            detail.images.full.ifBlank { detail.images.avatar }
+                        }
+                        RemoteImage(
+                            url = portraitUrl,
+                            contentDescription = "${detail.name} 式神大头照",
+                            fallbackLabel = detail.name,
+                            fallbackFontSize = 30.sp,
+                            modifier = Modifier
+                                .width(108.dp)
+                                .height(216.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
-                    }
-                    if (detail.cv.isNotEmpty()) {
-                        Text("CV：${detail.cv.joinToString(" / ")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                        Spacer(Modifier.width(10.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            MetaLine(detail)
+                            if (detail.scores.isNotEmpty()) {
+                                Text(
+                                    detail.scores.joinToString(" · ") { "${it.first} ${it.second}" },
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            if (detail.cv.isNotEmpty()) {
+                                Text("CV：${detail.cv.joinToString(" / ")}", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                            }
+                        }
                     }
 
                     if (detail.skills.isNotEmpty()) {
@@ -128,15 +165,80 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                         Text(heroMarkup(detail.bio, dark), fontSize = 12.sp, lineHeight = 18.sp)
                     }
                     if (detail.skins.isNotEmpty()) {
-                        SectionDivider("皮肤")
-                        Text(detail.skins.joinToString(" / "), fontSize = 12.sp, lineHeight = 17.sp)
+                        SectionDivider("皮肤（${detail.skins.size}）")
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            detail.skins.forEach { skin ->
+                                Column(
+                                    modifier = Modifier.width(96.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    RemoteImage(
+                                        url = skin.thumb.ifBlank { skin.image },
+                                        contentDescription = "${detail.name} 皮肤 ${skin.name}",
+                                        fallbackLabel = skin.name,
+                                        modifier = Modifier
+                                            .width(96.dp)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .clickable { previewSkin = skin },
+                                    )
+                                    Text(
+                                        skin.name,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                        Text("点缩略图看大图", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
                     }
                     Text(
-                        "数据来自网易式神数据接口，离线内置；仅作展示。",
+                        "数据来自网易式神数据接口（free_convey + g78_pics）；图片加载需联网，离线时显示占位。",
                         fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.outline,
                     )
                 }
+            }
+        }
+    }
+    previewSkin?.let { skin -> SkinPreviewDialog(skin) { previewSkin = null } }
+}
+
+@Composable
+private fun SkinPreviewDialog(skin: HeroSkinDetail, onDismiss: () -> Unit) {
+    val url = skin.image.ifBlank { skin.thumb }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("皮肤 · ${skin.name}", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                RemoteImage(
+                    url = url,
+                    contentDescription = "皮肤 ${skin.name} 预览大图",
+                    fallbackLabel = skin.name,
+                    fallbackFontSize = 40.sp,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+                TextButton(onClick = onDismiss) { Text("关闭") }
             }
         }
     }
@@ -182,11 +284,23 @@ private fun SectionDivider(title: String) {
 @Composable
 private fun SkillBlock(skill: HeroSkillDetail, dark: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            "${skill.kind} · ${skill.name}",
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (skill.icon.isNotBlank()) {
+                RemoteImage(
+                    url = skill.icon,
+                    contentDescription = "${skill.name} 技能图标",
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                "${skill.kind} · ${skill.name}",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         if (skill.description.isNotBlank()) {
             // 保留官方颜色标记：法术伤害紫、物理伤害红、回复绿、控制金等
             Text(heroMarkup(skill.description, dark), fontSize = 12.sp, lineHeight = 18.sp)

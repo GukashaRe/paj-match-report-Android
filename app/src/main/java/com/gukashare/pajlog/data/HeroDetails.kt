@@ -10,9 +10,29 @@ data class HeroSkillDetail(
     val name: String,
     val description: String,
     val growth: List<Pair<String, String>>,
+    /** 技能缩略图 URL（g78_pics.path_dict → CDN），空串表示没有 */
+    val icon: String = "",
 )
 
-/** 式神详情（离线内置自网易官方 free_convey 数据，仅保留展示需要的字段）。 */
+/** 式神图片 URL（均来自官方 g78_pics.path_dict）。 */
+data class HeroImages(
+    /** 式神卡片_新：竖版 256×512 大头照/立绘 */
+    val card: String = "",
+    /** 式神全身像_新：新版 512×512 全身像（无卡片图时的兜底） */
+    val full: String = "",
+    /** 式神圆头像_新 */
+    val avatar: String = "",
+)
+
+/** 单款皮肤（皮肤名称 + 预览大图 + 列表缩略图 URL）。 */
+data class HeroSkinDetail(
+    val id: String = "",
+    val name: String,
+    val image: String = "",
+    val thumb: String = "",
+)
+
+/** 式神详情（离线内置自网易官方 free_convey + g78_pics 数据，仅保留展示需要的字段）。 */
 data class HeroDetail(
     val id: String,
     val name: String,
@@ -32,7 +52,8 @@ data class HeroDetail(
     val equipment: List<Pair<String, List<String>>>,
     val bio: String,
     val guide: String,
-    val skins: List<String>,
+    val skins: List<HeroSkinDetail>,
+    val images: HeroImages = HeroImages(),
 )
 
 /**
@@ -93,6 +114,7 @@ object HeroDetailsRepository {
                         name = s.optString("name", ""),
                         description = s.optString("desc", ""),
                         growth = growth,
+                        icon = s.optString("icon", ""),
                     )
                 )
             }
@@ -119,6 +141,27 @@ object HeroDetailsRepository {
             }
             equipment.sortWith(compareBy({ if (it.first.contains("默认方案")) 0 else 2 }, { it.first }))
         }
+        val skins = ArrayList<HeroSkinDetail>()
+        val skinArr = o.optJSONArray("skins")
+        if (skinArr != null) {
+            for (i in 0 until skinArr.length()) {
+                val s = skinArr.optJSONObject(i) ?: continue
+                skins.add(
+                    HeroSkinDetail(
+                        id = s.optString("id", ""),
+                        name = s.optString("name", ""),
+                        image = s.optString("image", ""),
+                        thumb = s.optString("thumb", ""),
+                    )
+                )
+            }
+        }
+        val imgObj = o.optJSONObject("images")
+        val images = HeroImages(
+            card = imgObj?.optString("card", "") ?: "",
+            full = imgObj?.optString("full", "") ?: "",
+            avatar = imgObj?.optString("avatar", "") ?: "",
+        )
         return HeroDetail(
             id = key,
             name = o.optString("name", key),
@@ -138,7 +181,8 @@ object HeroDetailsRepository {
             equipment = equipment,
             bio = o.optString("bio", ""),
             guide = o.optString("guide", ""),
-            skins = stringList(o.optJSONArray("skins")),
+            skins = skins,
+            images = images,
         )
     }
 

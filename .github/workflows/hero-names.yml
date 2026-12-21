@@ -40,8 +40,11 @@ jobs:
         run: |
           set -euo pipefail
           URL='https://comp-sync.webapp.163.com/g78_hero/free_convey'
+          PICS_URL='https://comp-sync.webapp.163.com/g78_pics/api?'
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$URL" -o "$RUNNER_TEMP/free_convey.json"
+          curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
+            -A 'pajlog-hero-sync/1.0' "$PICS_URL" -o "$RUNNER_TEMP/g78_pics.json"
           python - <<'PY'
           import json, os
           p = os.path.join(os.environ['RUNNER_TEMP'], 'free_convey.json')
@@ -53,10 +56,17 @@ jobs:
           assert len(ids) == len(set(ids)), 'duplicate hero ids in official data'
           assert all(isinstance(n, str) and n.strip() for n in names), 'empty hero name in official data'
           print(f'official heroes: {len(ids)} (ids {min(ids)}-{max(ids)})')
+
+          pp = os.path.join(os.environ['RUNNER_TEMP'], 'g78_pics.json')
+          pics = json.load(open(pp, encoding='utf-8'))
+          pd = pics.get('path_dict')
+          assert isinstance(pd, dict) and len(pd) > 1000, f'unexpected g78_pics payload: {type(pd)}'
+          assert any(isinstance(v, str) and v.startswith('https://') for v in pd.values()), 'no https image urls in g78_pics'
+          print(f'official image paths: {len(pd)} (path_dict -> https CDN)')
           PY
 
       - name: Regenerate Heroes.kt from official data
-        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json"
+        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json" "$RUNNER_TEMP/g78_pics.json"
 
       - name: Validate generated mapping
         shell: bash
@@ -85,7 +95,12 @@ jobs:
               assert h.get('name'), f'missing name in details for {hid}'
               assert len(h.get('skills') or []) >= 4, f'too few skills in details for {hid}'
               assert h.get('base') and h.get('growth'), f'missing stats in details for {hid}'
-          print('hero_details.json entries:', len(heroes))
+              imgs = h.get('images') or {}
+              assert str(imgs.get('card') or '').startswith('https://'), f'missing hero portrait for {hid}'
+              assert all(str(sk.get('icon') or '').startswith('https://') for sk in (h.get('skills') or [])), f'missing skill icon for {hid}'
+              skins = h.get('skins') or []
+              assert skins and any(sk.get('image') or sk.get('thumb') for sk in skins), f'missing skin image for {hid}'
+          print('hero_details.json entries:', len(heroes), 'with portrait/skill icons/skin images')
           PY
 
       - name: Commit and push updated mapping (scheduled or manual run)
@@ -115,7 +130,8 @@ jobs:
           if [ -n "$CHANGED" ]; then
             echo "::error::Heroes.kt / hero_details.json are out of date with official hero data. Run:"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_hero/free_convey' -o free_convey.json"
-            echo "  python scripts/update-heroes.py free_convey.json"
+            echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_pics/api?' -o g78_pics.json"
+            echo "  python scripts/update-heroes.py free_convey.json g78_pics.json"
             git status --short
             exit 1
           fi

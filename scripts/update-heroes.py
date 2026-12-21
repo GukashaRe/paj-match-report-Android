@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """从网易式神数据接口的 JSON 重新生成：
   * app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt   （ID → 名称，供英雄/Ban 显示）
-  * app/src/main/assets/hero_details.json                    （式神详情：定位/属性/技能/装备/加点等，供点击查看）
+  * app/src/main/assets/hero_details.json                    （式神详情：定位/属性/技能/装备/加点/图片 URL 等，供点击查看）
 
 用法：
   1. 下载 https://comp-sync.webapp.163.com/g78_hero/free_convey 保存为 free_convey.json
-  2. python scripts/update-heroes.py free_convey.json
+  2. 下载 https://comp-sync.webapp.163.com/g78_pics/api? 保存为 g78_pics.json
+  3. python scripts/update-heroes.py free_convey.json g78_pics.json
+
+`g78_pics` 的 `path_dict` 把资源相对路径映射为 CDN 图片 URL：
+  式神卡片（大头照/立绘）、式神头像、技能图标（图标路径）、皮肤全身像/头像（皮肤预览图）。
 
 只使用原始 JSON 的字段；不会上传任何内容。GitHub Actions（.github/workflows/hero-names.yml）
 每周自动执行本脚本并校验/提交变化。
@@ -16,20 +20,42 @@ import re
 import sys
 from pathlib import Path
 
-if len(sys.argv) < 2:
+if len(sys.argv) < 3:
     print(__doc__)
     sys.exit(1)
 
 src = Path(sys.argv[1])
+pics_src = Path(sys.argv[2])
 root = Path(__file__).resolve().parent.parent
 dst = root / 'app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt'
 details_dst = root / 'app/src/main/assets/hero_details.json'
 SOURCE_URL = 'https://comp-sync.webapp.163.com/g78_hero/free_convey'
+PICS_URL = 'https://comp-sync.webapp.163.com/g78_pics/api?'
 
 j = json.loads(src.read_text(encoding='utf-8'))
 data = j['data']
 pairs = sorted((int(obj['式神ID']), str(obj.get('式神名称') or nm)) for nm, obj in data.items())
 assert len(pairs) == len({h for h, _ in pairs}), 'duplicate hero ids'
+
+pics = json.loads(pics_src.read_text(encoding='utf-8'))
+path_dict = pics.get('path_dict')
+assert isinstance(path_dict, dict) and len(path_dict) > 1000, 'unexpected g78_pics payload (missing path_dict)'
+
+
+def image_url(path):
+    """资源相对路径 → CDN URL；没映射到或不是 http(s) 返回空字符串。"""
+    if not isinstance(path, str) or not path:
+        return ''
+    u = path_dict.get(path) or path_dict.get(path.lstrip('/')) or path_dict.get('/' + path.lstrip('/'))
+    return u if isinstance(u, str) and u.startswith(('http://', 'https://')) else ''
+
+
+def first_image(*paths):
+    for p in paths:
+        u = image_url(p)
+        if u:
+            return u
+    return ''
 
 # ───────────────────────── Heroes.kt（只含 ID→名称） ─────────────────────────
 
@@ -150,6 +176,8 @@ for nm, o in data.items():
         skill = {
             'kind': k,
             'name': str(s.get('技能名称') or ''),
+            # 技能缩略图：官方图标路径 → g78_pics.path_dict → CDN URL
+            'icon': first_image(s.get('图标路径')),
             # 保留官方颜色标记（#cRRGGBB[...] / #cRRGGBB… #n / #r），
             # 由客户端 HeroMarkup 渲染成彩色文字（法术伤害紫、物理伤害红等）。
             'desc': clean_description(s.get('技能描述') or ''),
@@ -163,12 +191,28 @@ for nm, o in data.items():
 
     skins = []
     for sk in (o.get('皮肤') or []):
-        if isinstance(sk, dict) and sk.get('皮肤名称'):
-            skins.append(clean_text(str(sk['皮肤名称'])))
+        if not isinstance(sk, dict):
+            continue
+        skin_name = clean_text(str(sk.get('皮肤名称') or ''))
+        if not skin_name:
+            continue
+        skins.append({
+            'id': str(sk.get('皮肤ID') or ''),
+            'name': skin_name,
+            # 预览大图：优先「皮肤全身像」，没有映射时用新版全身像/头像兜底
+            'image': first_image(sk.get('皮肤全身像'), sk.get('皮肤全身像_新'), sk.get('皮肤头像_新'), sk.get('皮肤头像')),
+            # 列表缩略图：优先新版头像，其次头像/全身像
+            'thumb': first_image(sk.get('皮肤头像_新'), sk.get('皮肤头像'), sk.get('皮肤全身像'), sk.get('皮肤全身像_新')),
+        })
 
     heroes[str(hid)] = {
         'id': hid,
         'name': name,
+        'images': {
+            'card': first_image(o.get('式神卡片_新'), o.get('式神卡片')),
+            'full': first_image(o.get('式神全身像_新'), o.get('式神全身像')),
+            'avatar': first_image(o.get('式神圆头像_新'), o.get('式神圆头像')),
+        },
         'roles': [str(x) for x in (o.get('式神定位') or [])],
         'lane': str(o.get('推荐分路') or ''),
         'tags': str(o.get('式神标签') or ''),
@@ -189,8 +233,14 @@ for nm, o in data.items():
         'skins': skins,
     }
 
-out = {'source': SOURCE_URL, 'count': len(heroes), 'heroes': heroes}
+out = {'source': SOURCE_URL, 'picsSource': PICS_URL, 'count': len(heroes), 'heroes': heroes}
 details_dst.parent.mkdir(parents=True, exist_ok=True)
 details_dst.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, separators=(',', ':')), encoding='utf-8', newline='\n')
+with_card = sum(1 for h in heroes.values() if h['images']['card'])
+skill_total = sum(len(h['skills']) for h in heroes.values())
+skill_icons = sum(1 for h in heroes.values() for s in h['skills'] if s.get('icon'))
+skin_total = sum(len(h['skins']) for h in heroes.values())
+skin_images = sum(1 for h in heroes.values() for s in h['skins'] if s.get('image') or s.get('thumb'))
 print(f'wrote {dst} ({len(pairs)} heroes)')
-print(f'wrote {details_dst} ({details_dst.stat().st_size} bytes, {len(heroes)} heroes)')
+print(f'wrote {details_dst} ({details_dst.stat().st_size} bytes, {len(heroes)} heroes; '
+      f'cards {with_card}, skill icons {skill_icons}/{skill_total}, skin images {skin_images}/{skin_total})')
