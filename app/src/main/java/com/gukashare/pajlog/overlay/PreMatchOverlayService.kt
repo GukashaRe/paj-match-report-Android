@@ -60,12 +60,12 @@ class PreMatchOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
 
-    private var titleView: TextView? = null
-    private var contentView: TextView? = null
     private var bodyScroll: ScrollView? = null
+    private var bodyContainer: LinearLayout? = null
     private var toggleButton: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
-    private var collapsed = false
+    /** false = 默认的紧凑模式（只占一小块）；true = 详情模式（全字段表格） */
+    private var detailMode = false
 
     private var service: IPajLogService? = null
     private var bound = false
@@ -298,57 +298,61 @@ class PreMatchOverlayService : Service() {
     }
 
     // ───────────────────────── 悬浮窗 UI（纯 View，轻量） ─────────────────────────
+    //
+    // 默认 compact：小面板（约 5 行的高度），只放双方平均分 + 5v5 名单（昵称 + 隐藏分 + 组队/人机标记），
+    // 点「详情 ▾」才切到 detail 模式：表格列出段位/段位分/匹配/隐藏/修正 + 组队/实验/位置/补位。
+    // 这样平时不挡视野，需要细看时一键展开。
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun TextView.style(sizeSp: Float, colorHex: String, bold: Boolean = false) {
+        textSize = sizeSp
+        setTextColor(Color.parseColor(colorHex))
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+    }
 
     private fun attachOverlay() {
         if (rootView != null) return
         val wm = windowManager ?: return
         val screenW = resources.displayMetrics.widthPixels
-        val screenH = resources.displayMetrics.heightPixels
         val panelW = minOf(screenW - dp(16), dp(384))
-        val panelH = (screenH * 0.62f).toInt()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(10), dp(7), dp(10), dp(6))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F214201C"))
+                setColor(Color.parseColor("#F014201C"))
                 cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.parseColor("#6688BBAA"))
+                setStroke(dp(1), Color.parseColor("#4488BBAA"))
             }
         }
 
-        // 头部：标题 + 收起/展开 + 停止；按住标题可拖动
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "平安京 · 赛前阵容（本机只读）"
-            setTextColor(Color.parseColor("#FFE9B85C"))
-            textSize = 13f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(2), 0, dp(2))
+            text = "平安京 · 赛前阵容"
+            style(12.5f, "#FFE9B85C", bold = true)
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
         val toggle = TextView(this).apply {
-            text = "收起"
-            setTextColor(Color.parseColor("#FFA8D8CC"))
-            textSize = 12f
+            text = "详情 ▾"
+            style(11.5f, "#FFA8D8CC")
             setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnClickListener {
-                collapsed = !collapsed
-                bodyScroll?.visibility = if (collapsed) View.GONE else View.VISIBLE
-                text = if (collapsed) "展开" else "收起"
-                updateWindowHeight()
+                detailMode = !detailMode
+                text = if (detailMode) "收起 ▴" else "详情 ▾"
+                render()
+                applyModeHeight()
             }
         }
         header.addView(toggle)
+
         val stop = TextView(this).apply {
             text = "停止"
-            setTextColor(Color.parseColor("#FFFF9C8F"))
-            textSize = 12f
+            style(11.5f, "#FFFF9C8F")
             setPadding(dp(8), dp(4), dp(2), dp(4))
             setOnClickListener { stopSelf() }
         }
@@ -356,18 +360,14 @@ class PreMatchOverlayService : Service() {
         root.addView(header)
 
         val scroll = ScrollView(this).apply { isFillViewport = false }
-        val content = TextView(this).apply {
-            setTextColor(Color.parseColor("#FFE6F0EC"))
-            textSize = 10.5f
-            setLineSpacing(dp(1).toFloat(), 1.0f)
-            setPadding(dp(2), dp(4), dp(2), dp(2))
-        }
-        scroll.addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // 高度用 WRAP_CONTENT；详情模式再把窗口高度限制到屏幕的 62%
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         val params = WindowManager.LayoutParams(
             panelW,
-            panelH,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
@@ -417,19 +417,38 @@ class PreMatchOverlayService : Service() {
         }
 
         rootView = root
-        titleView = title
-        contentView = content
         bodyScroll = scroll
+        bodyContainer = body
         toggleButton = toggle
         overlayParams = params
         render()
     }
 
-    private fun updateWindowHeight() {
+    /** compact 用 WRAP_CONTENT；detail 按内容实际高度收缩，超过屏幕 62% 才内部滚动 */
+    private fun applyModeHeight() {
         val params = overlayParams ?: return
         val wm = windowManager ?: return
         val root = rootView ?: return
-        params.height = if (collapsed) ViewGroup.LayoutParams.WRAP_CONTENT else (resources.displayMetrics.heightPixels * 0.62f).toInt()
+        val cap = (resources.displayMetrics.heightPixels * 0.62f).toInt()
+        if (!detailMode) {
+            params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        } else {
+            var wanted = cap
+            try {
+                val body = bodyContainer
+                if (body != null) {
+                    val width = (params.width - dp(20)).coerceAtLeast(dp(120))
+                    body.measure(
+                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    )
+                    wanted = minOf(cap, body.measuredHeight + dp(48))
+                }
+            } catch (_: Throwable) {
+                wanted = cap
+            }
+            params.height = wanted
+        }
         try {
             wm.updateViewLayout(root, params)
         } catch (_: Throwable) {
@@ -437,58 +456,210 @@ class PreMatchOverlayService : Service() {
     }
 
     private fun render() {
-        val tv = contentView ?: return
-        tv.text = buildText()
-    }
-
-    private fun buildText(): String {
-        val sb = StringBuilder()
-        sb.append(status).append('\n')
+        val body = bodyContainer ?: return
+        body.removeAllViews()
+        toggleButton?.visibility = if (snapshot != null) View.VISIBLE else View.GONE
         val s = snapshot
-        if (s != null) {
-            sb.append("对局 ").append(s.mapName).append(" · ").append(s.time.take(8)).append('\n')
-            sb.append("我方均隐藏 ").append(fmtNum(s.allyAvgElo))
-                .append("  /  敌方均隐藏 ").append(fmtNum(s.enemyAvgElo)).append('\n')
-            sb.append("我方均匹配 ").append(fmtNum(s.allyAvgMatch))
-                .append("  /  敌方均匹配 ").append(fmtNum(s.enemyAvgMatch)).append('\n')
-            sb.append("我 vs 队均隐藏 ").append(s.deltaVsTeamMean?.let { fmtSigned(it) } ?: "—")
-                .append("（队均 ").append(fmtNum(s.teamMeanElo)).append("）")
-                .append(" · 全队最低：").append(when (s.isTeamLowest) { true -> "是"; false -> "否"; null -> "—" }).append('\n')
-            appendTeam(sb, "我方", s.allies)
-            appendTeam(sb, "敌方", s.enemies)
-            sb.append("仅本机显示 · 只读本机日志 · 不联网不上传")
+        if (s == null) {
+            addLine(body, status, 11f, "#FFE6F0EC")
+            return
         }
-        return sb.toString()
-    }
-
-    private fun appendTeam(sb: StringBuilder, title: String, players: List<PreMatchPlayer>) {
-        sb.append("━━ ").append(title).append(" ").append(players.size).append(" 人 ━━\n")
-        for (p in players) {
-            val who = (if (p.isMe) "▶" else "") + p.name + if (p.isRobot) " · 人机" else " · 真人"
-            sb.append(who)
-                .append(" · 段").append(p.rankLevel?.toInt()?.toString() ?: "—")
-                .append(" · 隐").append(fmtNum(p.modelRankElo))
-                .append(" · 匹").append(fmtNum(p.matchScore))
-                .append(" · 段位分").append(fmtNum(p.rankScore))
-                .append(" · 修正").append(fmtNum(p.amendedScore))
-                .append(" · ").append(p.teamLabel)
-                .append(" · 实验").append(p.expTags)
-                .append('\n')
-            sb.append("    ").append(positionText(p)).append('\n')
-        }
-    }
-
-    /** 位置/补位字段：日志里怎么存就怎么显示原始值（不解释位掩码含义） */
-    private fun positionText(p: PreMatchPlayer): String {
-        val parts = ArrayList<String>()
-        p.tendency?.let { parts.add("倾向 ${it.toInt()}") }
-        p.tendencyMain?.let { parts.add("主 ${it.toInt()}") }
-        p.tendencyUsed?.let { parts.add("用 ${it.toInt()}") }
-        parts.add(
-            "推荐 " + if (p.recommendPositions.isEmpty()) "—" else p.recommendPositions.joinToString(",") { it.toInt().toString() }
+        addLine(body, "已更新 " + s.time.take(8) + " · " + s.mapName, 9.5f, "#FF8FA69D")
+        renderSummary(body, s)
+        if (detailMode) renderDetail(body, s) else renderCompact(body, s)
+        addLine(
+            body,
+            if (detailMode) "本机只读 · 不联网不上传" else "名字后为隐藏分 · 双=双排 · 机=人机 · 点「详情」看全部字段",
+            8.5f, "#FF6F8A80",
         )
-        p.isFillIn?.let { parts.add("补位 " + if (it) "是" else "否") } ?: parts.add("补位 —")
-        return parts.joinToString(" / ")
+    }
+
+    private fun addLine(parent: LinearLayout, text: String, sizeSp: Float, color: String, bold: Boolean = false) {
+        val tv = TextView(this).apply {
+            this.text = text
+            style(sizeSp, color, bold)
+            setPadding(0, dp(1), 0, dp(1))
+            includeFontPadding = false
+        }
+        parent.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** 两行汇总：我方/敌方平均隐藏分与平均匹配分；我 vs 队均差、是否全队最低 */
+    private fun renderSummary(parent: LinearLayout, s: PreMatchSnapshot) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val left = TextView(this).apply {
+            text = "我方 隐均 ${fmtNum(s.allyAvgElo)} · 匹均 ${fmtNum(s.allyAvgMatch)}"
+            style(11f, "#FF9FE0C8", bold = true)
+            includeFontPadding = false
+        }
+        val right = TextView(this).apply {
+            text = "敌方 隐均 ${fmtNum(s.enemyAvgElo)} · 匹均 ${fmtNum(s.enemyAvgMatch)}"
+            style(11f, "#FFFFA99C", bold = true)
+            gravity = Gravity.END
+            includeFontPadding = false
+        }
+        row.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(right, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        parent.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        val delta = s.deltaVsTeamMean
+        addLine(
+            parent,
+            "我 ${fmtNum(s.myElo)} vs 队均 ${fmtNum(s.teamMeanElo)}  →  ${if (delta != null) fmtSigned(delta) else "—"}" +
+                "  ·  全队最低 ${when (s.isTeamLowest) { true -> "是"; false -> "否"; null -> "—" }}",
+            11f, "#FFF2E8D5", bold = true,
+        )
+    }
+
+    // ── compact：左右两列 5v5（昵称 + 隐藏分 + 简短标记），高度最小 ──
+
+    private fun renderCompact(parent: LinearLayout, s: PreMatchSnapshot) {
+        val cols = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val leftCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, dp(7), 0)
+        }
+        val rightCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(7), 0, 0, 0)
+        }
+        val lh = TextView(this).apply { text = "我方 ${s.allies.size} 人"; style(10.5f, "#FF9FE0C8", bold = true) }
+        val rh = TextView(this).apply { text = "敌方 ${s.enemies.size} 人"; style(10.5f, "#FFFFA99C", bold = true) }
+        leftCol.addView(lh)
+        rightCol.addView(rh)
+        for (p in s.allies) compactPlayerRow(leftCol, p)
+        for (p in s.enemies) compactPlayerRow(rightCol, p)
+        cols.addView(leftCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        cols.addView(rightCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        parent.addView(cols, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun compactPlayerRow(parent: LinearLayout, p: PreMatchPlayer) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val name = TextView(this).apply {
+            text = (if (p.isMe) "▶" else "") + p.name + if (p.isRobot) "·机" else ""
+            style(10.2f, if (p.isMe) "#FFE9B85C" else "#FFE6F0EC", bold = p.isMe)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(1), dp(3), dp(1))
+            includeFontPadding = false
+        }
+        val suffix = buildString {
+            append(fmtNum(p.modelRankElo))
+            if (p.teamLabel != "—") {
+                append(' ')
+                append(p.teamLabel.first()) // 双 / 三 / 四 / 五
+            }
+        }
+        val right = TextView(this).apply {
+            text = suffix
+            style(10.2f, "#FFD8C891")
+            maxLines = 1
+            includeFontPadding = false
+        }
+        row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(right, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        parent.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+    }
+
+    // ── detail：对齐表格（昵称 | 段 | 段位分 | 匹配 | 隐藏 | 修正），下附组队/实验/位置一行 ──
+
+    private fun renderDetail(parent: LinearLayout, s: PreMatchSnapshot) {
+        detailTeam(parent, "我方", s.allies, "#FF9FE0C8")
+        detailTeam(parent, "敌方", s.enemies, "#FFFFA99C")
+    }
+
+    private fun detailTeam(parent: LinearLayout, title: String, players: List<PreMatchPlayer>, color: String) {
+        addLine(parent, "━━ $title ${players.size} 人 ━━", 10.5f, color, bold = true)
+        parent.addView(detailHeadRow())
+        for (p in players) {
+            parent.addView(detailPlayerRow(p))
+            addLine(parent, detailTags(p), 8.8f, "#FF9DB3A9")
+        }
+    }
+
+    private val COL_RANK = 22
+    private val COL_RANK_SCORE = 40
+    private val COL_MATCH = 34
+    private val COL_ELO = 34
+    private val COL_AMENDED = 38
+
+    private fun detailHeadRow(): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(headCell("昵称", 0, 1f, Gravity.START))
+        row.addView(headCell("段", COL_RANK, 0f, Gravity.END))
+        row.addView(headCell("段位分", COL_RANK_SCORE, 0f, Gravity.END))
+        row.addView(headCell("匹配", COL_MATCH, 0f, Gravity.END))
+        row.addView(headCell("隐藏", COL_ELO, 0f, Gravity.END))
+        row.addView(headCell("修正", COL_AMENDED, 0f, Gravity.END))
+        return row
+    }
+
+    private fun headCell(text: String, widthDp: Int, weight: Float, gravity: Int): TextView {
+        val tv = TextView(this).apply {
+            this.text = text
+            style(8.5f, "#FF8FA69D")
+            this.gravity = gravity
+            maxLines = 1
+            includeFontPadding = false
+            setPadding(dp(1), 0, dp(1), 0)
+        }
+        val lp = if (weight > 0f) LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+        else LinearLayout.LayoutParams(dp(widthDp), LinearLayout.LayoutParams.WRAP_CONTENT)
+        tv.layoutParams = lp
+        return tv
+    }
+
+    private fun detailPlayerRow(p: PreMatchPlayer): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val name = TextView(this).apply {
+            text = (if (p.isMe) "▶" else "") + p.name + if (p.isRobot) "·机" else ""
+            style(10f, if (p.isMe) "#FFE9B85C" else "#FFE6F0EC", bold = p.isMe)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            includeFontPadding = false
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+        }
+        row.addView(name, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(cell(p.rankLevel?.toInt()?.toString() ?: "—", COL_RANK, "#FFDCE7E2"))
+        row.addView(cell(fmtNum(p.rankScore), COL_RANK_SCORE, "#FFDCE7E2"))
+        row.addView(cell(fmtNum(p.matchScore), COL_MATCH, "#FFDCE7E2"))
+        row.addView(cell(fmtNum(p.modelRankElo), COL_ELO, "#FFE9B85C"))
+        row.addView(cell(fmtNum(p.amendedScore), COL_AMENDED, "#FFDCE7E2"))
+        return row
+    }
+
+    private fun cell(text: String, widthDp: Int, color: String): TextView {
+        val tv = TextView(this).apply {
+            this.text = text
+            style(9.8f, color)
+            gravity = Gravity.END
+            maxLines = 1
+            includeFontPadding = false
+            setPadding(dp(1), 0, dp(1), 0)
+        }
+        tv.layoutParams = LinearLayout.LayoutParams(dp(widthDp), LinearLayout.LayoutParams.WRAP_CONTENT)
+        return tv
+    }
+
+    /** 每人的第二行：类型 · 组队 · 实验 · 位置/补位（日志原始值） */
+    private fun detailTags(p: PreMatchPlayer): String {
+        val parts = ArrayList<String>()
+        parts.add(if (p.isRobot) "人机" else "真人")
+        parts.add(if (p.teamLabel == "—") "未组队" else p.teamLabel)
+        parts.add("实验 " + p.expTags)
+        p.tendency?.let { parts.add("倾向${it.toInt()}") }
+        p.tendencyMain?.let { parts.add("主${it.toInt()}") }
+        p.tendencyUsed?.let { parts.add("用${it.toInt()}") }
+        parts.add("推荐" + (if (p.recommendPositions.isEmpty()) "—" else p.recommendPositions.joinToString(",") { it.toInt().toString() }))
+        p.isFillIn?.let { parts.add("补位" + if (it) "是" else "否") }
+        return "    " + parts.joinToString(" · ")
     }
 
     // ───────────────────────── 前台通知 ─────────────────────────
