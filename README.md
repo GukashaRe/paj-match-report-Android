@@ -99,11 +99,11 @@
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
 2. 获取 APK：
-   - [下载 v0.5.1 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.5.1/paj-log-android-0.5.1.apk)（1.28 MB）
-   - SHA-256：`b45361a1562a2a3acd9d5e7cee05b48c113f7caeecdcb5540ccfc6ed64706eef`
+   - [下载 v0.6.0 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.6.0/paj-log-android-0.6.0.apk)（1.45 MB）
+   - SHA-256：`29695eec1b217178ecd035d84948ee12ecfbc123abe4292003481f166ef0f898`
    - 或从 [Releases](https://github.com/GukashaRe/paj-match-report-Android/releases) 页面下载，也可以按 [构建](#构建) 自行编译。
    - 同 Release 还附带 `SHA256SUMS.txt`；v0.5.1 起 APK 由 GitHub Actions 在 Release 发布时自动构建并用 gh CLI 上传。
-   - **v0.5.1 APK 由专属 release 签名密钥签名**（证书 DN `CN=GukashaRe, OU=PajLog, O=GukashaRe`；证书 SHA-256 `037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`）。
+   - **v0.6.0 APK 由专属 release 签名密钥签名**（证书 DN `CN=GukashaRe, OU=PajLog, O=GukashaRe`；证书 SHA-256 `037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`）。
 3. 用系统安装器安装 APK（允许「安装未知应用」；release 与旧版同签名，可直接覆盖安装）。
 4. 打开「平安京对局档案」→「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
 
@@ -225,7 +225,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - 工作流把 secret 解码到 runner 临时文件并通过 `ANDROID_KEYSTORE_FILE` 交给 Gradle，release 用该签名。
 - **keystore 与密码只保存在作者本机**（`signing/` 目录，不提交 git、不进入 CI 日志）；请自行备份。丢失后无法再发布同签名的升级包。
 - 没有配置 secrets 的情况下工作流会回退 debug 签名（每次 runner 的 debug key 不同，不能覆盖旧版）。
-- 因为签名与早期本地 debug 签名不同，**首次安装 v0.5.1 需要先卸载旧版本**；之后由同一 release key 签名的版本可直接覆盖升级。
+- 因为签名与早期本地 debug 签名不同，**首次安装 v0.5.1 或之后版本需要先卸载旧版本**；之后由同一 release key 签名的版本可直接覆盖升级。
 
 ## 测试
 
