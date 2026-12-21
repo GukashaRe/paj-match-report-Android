@@ -234,6 +234,15 @@ private fun FilesCard(c: AppController) {
                     TextButton(onClick = { c.clearSelection() }) { Text("全不选") }
                 }
             }
+            if (c.gameApps.isNotEmpty()) {
+                Text(
+                    "已检测到平安京安装：" + c.gameApps.joinToString("、") { "${it.label}（${it.packageName}）" },
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (c.currentDir.isNotEmpty()) {
                 Text(c.currentDir, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

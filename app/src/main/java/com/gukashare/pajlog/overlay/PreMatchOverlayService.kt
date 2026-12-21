@@ -26,6 +26,7 @@ import android.widget.TextView
 import com.gukashare.pajlog.IPajLogService
 import com.gukashare.pajlog.MainActivity
 import com.gukashare.pajlog.shell.PajLogService
+import com.gukashare.pajlog.data.GameApps
 import com.gukashare.pajlog.parse.LogScanner
 import com.gukashare.pajlog.parse.PreMatchPlayer
 import com.gukashare.pajlog.parse.PreMatchSnapshot
@@ -87,7 +88,7 @@ class PreMatchOverlayService : Service() {
     private val serviceArgs by lazy {
         Shizuku.UserServiceArgs(
             ComponentName(application.packageName, PajLogService::class.java.name)
-        ).daemon(false).processNameSuffix("log").debuggable(false).version(2)
+        ).daemon(false).processNameSuffix("log").debuggable(false).version(3)
     }
 
     private val connection = object : ServiceConnection {
@@ -270,42 +271,48 @@ class PreMatchOverlayService : Service() {
         }
     }
 
+    private var rootsCache: List<String>? = null
+
+    /**
+     * 每 3 秒轮询时查找当前日志：
+     *   * 根目录来自 GameApps.roots（应用列表里探测到的平安京渠道 + 历史渠道兜底，Android/data 与 Android/media）
+     *   * 由 Shizuku 服务递归查找含 log*.txt 的目录（findLogDirs），适配不同渠道/机型可能的目录差异
+     */
     private fun findLatestLog(svc: IPajLogService): String? {
         var bestPath: String? = null
         var bestScore = -1
         var bestMtime = -1L
-        for (dir in candidateDirs()) {
-            val entries = try {
-                svc.listDir(dir)
+        val roots = rootsCache ?: GameApps.roots(this).also { rootsCache = it }
+        for (root in roots) {
+            val dirs = try {
+                svc.findLogDirs(root)
             } catch (_: Throwable) {
                 continue
             }
-            for (e in entries) {
-                if (e.startsWith("!ERR")) continue
-                val p = e.split("|")
-                if (p.size < 4) continue
-                if (p[0] != "F") continue
-                val name = p[1]
-                if (!name.startsWith("log", ignoreCase = true) || !name.endsWith(".txt", ignoreCase = true)) continue
-                val mtime = p[3].toLongOrNull() ?: 0L
-                val score = if (name == "log.txt") 1 else 0 // 当前文件是 log.txt；否则用最新修改的
-                if (score > bestScore || (score == bestScore && mtime > bestMtime)) {
-                    bestScore = score
-                    bestMtime = mtime
-                    bestPath = "$dir/$name"
+            for (dir in dirs) {
+                val entries = try {
+                    svc.listDir(dir)
+                } catch (_: Throwable) {
+                    continue
+                }
+                for (e in entries) {
+                    if (e.startsWith("!ERR")) continue
+                    val p = e.split("|")
+                    if (p.size < 4) continue
+                    if (p[0] != "F") continue
+                    val name = p[1]
+                    if (!name.startsWith("log", ignoreCase = true) || !name.endsWith(".txt", ignoreCase = true)) continue
+                    val mtime = p[3].toLongOrNull() ?: 0L
+                    val score = if (name == "log.txt") 1 else 0 // 当前文件是 log.txt；否则用最新修改的
+                    if (score > bestScore || (score == bestScore && mtime > bestMtime)) {
+                        bestScore = score
+                        bestMtime = mtime
+                        bestPath = "$dir/$name"
+                    }
                 }
             }
         }
         return bestPath
-    }
-
-    private fun candidateDirs(): List<String> {
-        val pkgs = listOf(
-            "com.netease.moba.huawei", "com.netease.moba", "com.netease.moba.vivo",
-            "com.netease.moba.oppo", "com.netease.moba.mi", "com.netease.moba.bilibili",
-            "com.netease.moba.aligames",
-        )
-        return pkgs.map { "/storage/emulated/0/Android/data/$it/files/Netease/moba" }
     }
 
     // ───────────────────────── 悬浮窗 UI（纯 View，轻量） ─────────────────────────

@@ -74,6 +74,9 @@ class AppController(private val app: Application) {
         private set
     var currentDir by mutableStateOf("")
         private set
+    /** 由 PackageManager 检测到的平安京安装（应用名 + 包名） */
+    var gameApps by mutableStateOf<List<GameApp>>(emptyList())
+        private set
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -95,7 +98,7 @@ class AppController(private val app: Application) {
 
     private val serviceArgs = Shizuku.UserServiceArgs(
         ComponentName(app.packageName, PajLogService::class.java.name)
-    ).daemon(false).processNameSuffix("log").debuggable(false).version(2)
+    ).daemon(false).processNameSuffix("log").debuggable(false).version(3)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -119,6 +122,7 @@ class AppController(private val app: Application) {
         } catch (_: Throwable) {
             false
         }
+        gameApps = GameApps.detect(app)
         try {
             Shizuku.addBinderReceivedListenerSticky(binderReceived)
             Shizuku.addBinderDeadListener(binderDead)
@@ -199,14 +203,21 @@ class AppController(private val app: Application) {
         return true
     }
 
-    /** 候选日志目录：常见渠道包名 + 游戏内固定相对路径（来自日志里的 Change Work Dir） */
-    private fun candidateDirs(): List<String> {
-        val pkgs = listOf(
-            "com.netease.moba.huawei", "com.netease.moba", "com.netease.moba.vivo",
-            "com.netease.moba.oppo", "com.netease.moba.mi", "com.netease.moba.bilibili",
-            "com.netease.moba.aligames",
-        )
-        return pkgs.map { "/storage/emulated/0/Android/data/$it/files/Netease/moba" }
+    /**
+     * 候选根目录：应用列表里探测到的平安京渠道（按应用名/包名）＋ 历史硬编码渠道兜底。
+     * 真正含日志的子目录由 Shizuku 服务递归查找（findLogDirs），不再假设固定相对路径。
+     */
+    private suspend fun candidateDirs(svc: IPajLogService): List<String> {
+        val out = ArrayList<String>()
+        for (root in GameApps.roots(app)) {
+            val found = try {
+                svc.findLogDirs(root)
+            } catch (_: Throwable) {
+                continue
+            }
+            for (d in found) if (!out.contains(d)) out.add(d)
+        }
+        return out
     }
 
     /** 列出日志文件；dir 为空时扫描全部候选目录。 */
@@ -215,7 +226,7 @@ class AppController(private val app: Application) {
         scope.launch {
             scanning = true
             try {
-                val dirs = if (!dir.isNullOrBlank()) listOf(dir.trim()) else candidateDirs()
+                val dirs = if (!dir.isNullOrBlank()) listOf(dir.trim()) else withContext(Dispatchers.IO) { candidateDirs(svc) }
                 val found = withContext(Dispatchers.IO) {
                     val list = ArrayList<LogFileInfo>()
                     for (d in dirs) {

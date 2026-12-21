@@ -45,13 +45,15 @@
 - 仅本机显示：不联网、不上传、不公屏播报、不自动 BP；不修改任何已有报告/统计逻辑
 
 
-## 功能（v0.3.0）
+## 功能（v0.4.0）
 
 - Shizuku 状态检测 / 权限申请 / 一键打开 Shizuku 管理器
 - 通过 Shizuku **UserService**（运行在 uid=2000 的 shell 进程）列出候选游戏日志目录、
   分块读取 `log*.txt`（单次 256KB，避开 Binder 事务上限）
-- 自动扫描常见渠道包名：`com.netease.moba.huawei`、`com.netease.moba`、`.vivo`、`.oppo`、`.mi`、`.bilibili`、`.aligames`；
-  支持填自定义目录
+- **自动适配不同渠道 / 机型**：用 `PackageManager` 读取本机应用列表（应用名 + 包名；manifest 声明 `QUERY_ALL_PACKAGES`），
+  按应用名含「平安京」或包名含 `netease.moba` 找出所有已安装的平安京渠道（应用列表页会显示「已检测到平安京安装：应用名（包名）」）；
+  再由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层），
+  不再假设固定包名或固定相对路径。历史渠道包名仍作兜底；支持填自定义目录
 - 纯 Kotlin 日志解析（桌面版 `paj-match-report` 的 `logparse` / `pyval` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
@@ -99,6 +101,7 @@ app/src/main/java/com/gukashare/pajlog/
 ├── MainActivity.kt                  入口（ComponentActivity + setContent）
 ├── shell/PajLogService.kt           Shizuku UserService：运行在 shell 进程，只读 listDir / readChunk
 ├── data/AppController.kt            Compose 状态机：Shizuku 权限/绑定/读文件/解析进度/报告
+├── data/GameApps.kt                 PackageManager 应用列表 → 筛选平安京渠道 → 候选根目录（只读本机）
 ├── overlay/PreMatchOverlayService.kt  赛前悬浮窗：前台服务、悬浮窗 View、3 秒增量轮询、独立 Shizuku 绑定
 ├── parse/
 │   ├── PV.kt                        Python 字面量解析（pyval.rs 移植）
@@ -145,5 +148,6 @@ app/src/test/java/.../LogScannerTest.kt
 - 赛前悬浮窗需要「显示在其他应用上层」权限（`SYSTEM_ALERT_WINDOW`）与正在运行的 Shizuku；是前台服务（通知栏常驻，可停止）。应用进程被系统杀死后悬浮窗随即结束。
 - 悬浮窗只监听当前最新日志文件（优先 `log.txt`，否则最新修改的 `log*.txt`）的新增内容；检测到日志被轮转/截断会从头重读。它只在日志出现 `CombatGameStart` 后才显示完整信息（`MatchSuccess` 阶段还没有分数数据）。
 - 位置/补位字段（`tendency` / `tendency_main` / `tendency_used` / `recommend_positions` / `is_fill_in`）只显示原始数值，不解释位掩码含义。
+- 应用列表探测需要 `QUERY_ALL_PACKAGES` 权限（仅本机读取应用名/包名，不上传）；没检测到时仍会尝试历史渠道目录，也可手动填日志目录。递归查找只读列目录（`findLogDirs`，最多 6 层/4000 项/8 个结果）。
 - 日志格式若变化，解析会漏字段而不是崩溃（缺省显示 `—`）。
 - 依赖镜像若全部不可达，会自动回退官方仓库（`settings.gradle.kts`）。

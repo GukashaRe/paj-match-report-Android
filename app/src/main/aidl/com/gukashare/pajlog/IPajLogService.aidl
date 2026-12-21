@@ -18,4 +18,7 @@ interface IPajLogService {
 
     // 文件字节数（用于赛前悬浮窗轮询 tail）；不存在返回 -1
     long fileSize(String path) = 4;
+
+    // 在 root 下递归查找含 log*.txt 的日志目录（只读列目录，最多 6 层/4000 项/8 个结果）
+    String[] findLogDirs(String root) = 5;
 }

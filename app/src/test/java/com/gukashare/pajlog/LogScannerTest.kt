@@ -136,4 +136,15 @@ class LogScannerTest {
     }
 
 
+
+    @Test
+    fun gameCandidateMatching() {
+        assertTrue(com.gukashare.pajlog.data.GameApps.isGameCandidate("决战！平安京", "com.netease.moba.huawei"))
+        assertTrue(com.gukashare.pajlog.data.GameApps.isGameCandidate("平安京", "com.example.anything"))
+        assertTrue(com.gukashare.pajlog.data.GameApps.isGameCandidate("随便的名字", "com.netease.moba.vivo"))
+        assertFalse(com.gukashare.pajlog.data.GameApps.isGameCandidate("微信", "com.tencent.mm"))
+        assertFalse(com.gukashare.pajlog.data.GameApps.isGameCandidate("某游戏", "com.example.game"))
+    }
+
+
 }

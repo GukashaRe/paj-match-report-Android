@@ -36,6 +36,46 @@ class PajLogService : IPajLogService.Stub() {
         }.toTypedArray()
     }
 
+    override fun findLogDirs(root: String): Array<String> {
+        val rootFile = File(root)
+        if (!rootFile.isDirectory) return emptyArray()
+        val out = ArrayList<String>()
+        val visited = HashSet<String>()
+        var visitedCount = 0
+        fun walk(dir: File, depth: Int) {
+            if (depth > 6 || visitedCount > 4000 || out.size >= 8) return
+            val canon = try {
+                dir.canonicalPath
+            } catch (_: Throwable) {
+                dir.absolutePath
+            }
+            if (!visited.add(canon)) return
+            visitedCount++
+            val children = try {
+                dir.listFiles()
+            } catch (_: Throwable) {
+                null
+            } ?: return
+            val hasLog = children.any {
+                it.isFile && it.name.startsWith("log", ignoreCase = true) && it.name.endsWith(".txt", ignoreCase = true)
+            }
+            if (hasLog) {
+                out.add(dir.absolutePath)
+                return
+            }
+            for (c in children) {
+                if (!c.isDirectory) continue
+                if (c.name == "cache" || c.name == "code_cache" || c.name.startsWith(".")) continue
+                walk(c, depth + 1)
+            }
+        }
+        try {
+            walk(rootFile, 0)
+        } catch (_: Throwable) {
+        }
+        return out.toTypedArray()
+    }
+
     override fun fileSize(path: String): Long {
         val f = File(path)
         return if (f.isFile) f.length() else -1L
