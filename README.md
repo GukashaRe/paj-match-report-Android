@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.5.1-informational)]()
+[![Version](https://img.shields.io/badge/version-0.6.0-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.5.1**（versionCode 9）
+- 当前版本：**0.6.0**（versionCode 10）
 
 ## 功能
 
@@ -47,6 +47,7 @@
   - 用 `PackageManager` 读取**本机应用列表（应用名 + 包名）**，按应用名含「平安京」或包名含 `netease.moba` 找出已安装的渠道；界面显示「已检测到平安京安装：应用名（包名）」
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
+- **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、灵咒/阴阳术 ID、推荐装备、式神攻略、传记、皮肤、CV；数据离线内置（来源官方 `free_convey`）
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
@@ -88,6 +89,12 @@
 
 ![overlay detail](docs/screenshots/overlay_detail.png)
 
+### 式神详情（点击英雄 / Ban 名）
+
+对局卡片里的英雄名和 Ban 名都带下划线，点一下即可查看该式神的官方详情（离线内置）：
+
+![hero detail](docs/screenshots/hero_detail.png)
+
 ## 下载与安装
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
@@ -106,7 +113,7 @@
 
 1. 打开应用，首页 ① 卡片显示 Shizuku 状态；授权后会自动连接只读读取服务并列出日志（默认全选）。
 2. 「② 日志文件」上方会显示检测到的平安京安装（应用名 + 包名）与日志目录；「全选 / 全不选」可调选择；自定义目录输入框可手动指定目录后「扫描此目录」。
-3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）。
+3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）；卡片里的英雄名 / Ban 名带下划线，点击可打开式神详情弹窗。
 4. 「③ 赛前悬浮窗」：授予「显示在其他应用上层」权限 → 开启。开启后每 3 秒通过 Shizuku 只读增量读取最新 `log.txt`；出现新的 `Recieve CombatGameStart`（进入加载阶段）时刷新：
    - 双方 10 人：阵营（我方/敌方）、昵称、类型（真人/人机）、段位、段位分、匹配分、隐藏分、修正分、组队标记（双排/三排/四排/五排）、实验分组（S/L/H/P）、位置/补位字段（倾向 / 主 / 用 / 推荐 / 补位，日志原始数值）
    - 简单汇总：我方平均隐藏分 / 敌方平均隐藏分、我方平均匹配分 / 敌方平均匹配分、我 vs 队均隐藏分差（队均不含我）、是否全队最低分
@@ -238,6 +245,7 @@ app/src/main/java/com/gukashare/pajlog/
 ├── shell/PajLogService.kt             Shizuku UserService：只读 listDir / readChunk / fileSize / findLogDirs
 ├── data/AppController.kt              Compose 状态机：Shizuku 权限/绑定/读文件/解析进度/报告
 ├── data/GameApps.kt                   PackageManager 应用列表 → 平安京渠道 → 候选根目录（只读本机）
+├── data/HeroDetails.kt                读取 assets/hero_details.json → 式神详情模型与内存缓存
 ├── overlay/PreMatchOverlayService.kt  赛前悬浮窗：前台服务、圆球/面板/详情、3 秒增量轮询、独立 Shizuku 绑定
 ├── overlay/OverlayBallView.kt         圆形悬浮球 View（应用图标裁圆 + 金环 + 新数据提示点）
 ├── parse/
@@ -249,7 +257,9 @@ app/src/main/java/com/gukashare/pajlog/
 │   └── Format.kt                      时间/数字格式化与均值
 └── ui/
     ├── App.kt                         Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock / OverlayCard
-    └── Avatars.kt                     零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
+    ├── Avatars.kt                     零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
+    └── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
+app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey 精简，142 位，约 705KB）
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
 app/src/main/res/xml/network_security_config.xml   仅 moba.fp.ps.netease.com 允许 http
 app/src/test/java/com/gukashare/pajlog/LogScannerTest.kt
@@ -293,7 +303,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
-| main | 新增 `hero-names.yml`：每周自动抓取官方式神数据校验/更新 `Heroes.kt`，过期自动提交；PR 过期则失败 |
+| 0.6.0 | 点击英雄名 / Ban 名查看式神详情（式神技能、属性/成长、加点、装备、攻略、传记、皮肤、CV）；新增离线 `assets/hero_details.json`（705 KB）；hero-names 工作流同步/校验 `Heroes.kt` + `hero_details.json` |
 | 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；已配置专属 release 签名 secrets 并重跑发布（证书 SHA-256 `037c953a…`）；`versionName` 与 tag 一致性校验 |
 | 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
@@ -306,19 +316,20 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 ## 数据来源
 
-- **式神 ID → 名称**：网易公开的式神数据接口 <https://comp-sync.webapp.163.com/g78_hero/free_convey>（2026-12-21 抓取，142 位式神，ID 1001–1156）；
-  只提取每个式神对象的 `式神ID` 与 `式神名称` 字段，内置于 `parse/Heroes.kt`，运行时不联网查表。
-  可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成（接口结构或数据变化时需自行调整）。
+- **式神数据**：网易公开的式神数据接口 <https://comp-sync.webapp.163.com/g78_hero/free_convey>（142 位式神，ID 1001–1156，随工作流每周同步）；
+  - `parse/Heroes.kt`：只含 `式神ID` → `式神名称` 离线映射（英雄/Ban 显示）
+  - `assets/hero_details.json`：式神详情离线资产（定位、推荐分路、标签、评分、基础属性/成长、技能与技能成长、推荐加点、灵咒/阴阳术 ID、推荐装备、攻略、传记、皮肤、CV，约 705 KB；颜色/换行标记已清理；运行时不联网查表）
+  - 可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成这两份文件（接口结构或数据变化时需自行调整）
 - 该数据与游戏名称的版权归网易所有，本项目仅将其用于本机英雄/Ban 名称展示。
 
 ### 式神映射的自动校验 / 更新（GitHub Actions）
 
 `.github/workflows/hero-names.yml`：
 
-- **定时**：每周一 02:37 UTC（北京时间 10:37）抓取官方 `free_convey` JSON → 运行 `scripts/update-heroes.py` 重新生成 `Heroes.kt` → 校验（≥100 位、ID 唯一、名称非空、已知 ID 1022/1076/1135 存在）
+- **定时**：每周一 02:37 UTC（北京时间 10:37）抓取官方 `free_convey` JSON → 运行 `scripts/update-heroes.py` 重新生成 `Heroes.kt` **和** `assets/hero_details.json` → 校验（≥100 位、ID 唯一、名称非空、已知 ID 1022/1076/1135 存在；详情 142 位、关键式神有名称/技能/属性）
 - **有变化**：`schedule` / 手动 `workflow_dispatch` 时自动以 `github-actions[bot]` 提交并推送到 `main`（`chore(heroes): 同步网易式神数据（自动更新）`）；无变化则 no-op
 - **手动运行**：Actions 页面选 **Hero names sync → Run workflow**
-- **PR 校验**：改动 `Heroes.kt` / `scripts/update-heroes.py` / 本工作流的 PR 会重新抓取并比对；若 `Heroes.kt` 已过期则检查失败并提示更新命令
+- **PR 校验**：改动 `Heroes.kt` / `hero_details.json` / `scripts/update-heroes.py` / 本工作流的 PR 会重新抓取并比对；若任一份已过期则检查失败并提示更新命令
 - 网络失败或返回结构异常时直接失败，不会改动文件
 
 ## 相关项目

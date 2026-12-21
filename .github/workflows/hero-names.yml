@@ -3,7 +3,7 @@ name: Hero names sync
 # 式神 ID → 名称映射的自动校验/更新：
 #   * 每周一 02:37 UTC（北京时间 10:37）定时检查官方数据
 #   * 也可以在 Actions 页面手动 Run workflow
-#   * 涉及 Heroes.kt / 更新脚本 / 本工作流的 PR 会做「是否过期」校验
+#   * 涉及 Heroes.kt / hero_details.json / 更新脚本 / 本工作流的 PR 会做「是否过期」校验
 # 数据源：https://comp-sync.webapp.163.com/g78_hero/free_convey
 on:
   schedule:
@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt
+      - app/src/main/assets/hero_details.json
       - scripts/update-heroes.py
       - .github/workflows/hero-names.yml
 
@@ -73,6 +74,18 @@ jobs:
           for wanted in (1022, 1076, 1135):
               assert wanted in ids, f'missing expected hero id {wanted}'
           print('Heroes.kt entries:', len(pairs))
+
+          import json
+          j = json.load(open('app/src/main/assets/hero_details.json', encoding='utf-8'))
+          heroes = j.get('heroes') or {}
+          assert len(heroes) == len(pairs), f'hero_details.json has {len(heroes)} heroes, expected {len(pairs)}'
+          assert j.get('count') == len(pairs), 'count mismatch in hero_details.json'
+          for hid in ('1022', '1076', '1135'):
+              h = heroes.get(hid) or {}
+              assert h.get('name'), f'missing name in details for {hid}'
+              assert len(h.get('skills') or []) >= 4, f'too few skills in details for {hid}'
+              assert h.get('base') and h.get('growth'), f'missing stats in details for {hid}'
+          print('hero_details.json entries:', len(heroes))
           PY
 
       - name: Commit and push updated mapping (scheduled or manual run)
@@ -80,16 +93,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt; then
-            echo "Hero names already up to date."
+          CHANGED="$(git status --porcelain -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt app/src/main/assets/hero_details.json)"
+          if [ -z "$CHANGED" ]; then
+            echo "Hero names and details already up to date."
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt
+          git add app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt app/src/main/assets/hero_details.json
           git commit -m "chore(heroes): 同步网易式神数据（自动更新）"
           git push
-          echo "Heroes.kt updated and pushed."
+          echo "Heroes.kt / hero_details.json updated and pushed."
           git show --stat --oneline HEAD
 
       - name: Fail pull requests when mapping is out of date
@@ -97,11 +111,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! git diff --quiet -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt; then
-            echo "::error::Heroes.kt is out of date with official hero data. Run:"
+          CHANGED="$(git status --porcelain -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt app/src/main/assets/hero_details.json)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::Heroes.kt / hero_details.json are out of date with official hero data. Run:"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_hero/free_convey' -o free_convey.json"
             echo "  python scripts/update-heroes.py free_convey.json"
-            git diff --stat
+            git status --short
             exit 1
           fi
-          echo "Heroes.kt matches official data."
+          echo "Heroes.kt and hero_details.json match official data."

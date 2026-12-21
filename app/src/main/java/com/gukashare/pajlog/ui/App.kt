@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -496,9 +499,11 @@ private fun BoxedBadge(text: String, bg: Color) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchCard(m: Match, myGuid: String) {
     var expanded by remember(m.seq) { mutableStateOf(false) }
+    var heroDialogId by remember(m.seq) { mutableStateOf<String?>(null) }
     val (allyElo, enemyElo) = remember(m.seq) { teamElo(m) }
     Card(modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -512,8 +517,38 @@ private fun MatchCard(m: Match, myGuid: String) {
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.outline,
                 )
             }
-            Text("时长 ${m.durationSecs?.let { fmtDur(it) } ?: "—"} · 英雄 ${HeroNames.display(m.heroId)}" +
-                (if (m.bans.isNotEmpty()) " · Ban ${m.bans.joinToString(" / ") { HeroNames.short(it) }}" else ""), fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("时长 ${m.durationSecs?.let { fmtDur(it) } ?: "—"} · 英雄 ", fontSize = 13.sp)
+                if (m.heroId != null) {
+                    Text(
+                        HeroNames.display(m.heroId) + " ›",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { heroDialogId = m.heroId },
+                    )
+                } else {
+                    Text("—", fontSize = 13.sp)
+                }
+            }
+            if (m.bans.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text("Ban", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+                    m.bans.forEach { id ->
+                        Text(
+                            HeroNames.short(id),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline,
+                            modifier = Modifier.clickable { heroDialogId = id },
+                        )
+                    }
+                }
+            }
             Text("隐藏分 ${fmtNum(m.me()?.elo())} · 我方均 ${fmtNum(allyElo)} · 敌方均 ${fmtNum(enemyElo)}", fontSize = 13.sp)
             Text(
                 "KCP 卡顿 ${m.net.count} 次 / ${String.format("%.1f", m.net.totalMs / 1000.0)} s" +
@@ -552,6 +587,7 @@ private fun MatchCard(m: Match, myGuid: String) {
             }
         }
     }
+    heroDialogId?.let { id -> HeroDetailDialog(heroId = id, onDismiss = { heroDialogId = null }) }
 }
 
 @Composable
