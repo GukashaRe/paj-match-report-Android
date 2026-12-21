@@ -91,7 +91,10 @@
 ## 下载与安装
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
-2. 获取 APK：从本仓库的 **Releases** 下载，或按 [构建](#构建) 自行编译。
+2. 获取 APK：
+   - [下载 v0.4.1 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.4.1/paj-log-android-v0.4.1.apk)（1.28 MB）
+   - SHA-256：`4F3BBF68629BB8A94C38C69ECC87F25400510473BB97E58535310BB478547546`
+   - 或从 [Releases](https://github.com/GukashaRe/paj-match-report-Android/releases) 页面下载，也可以按 [构建](#构建) 自行编译。
 3. 用系统安装器安装 APK（允许「安装未知应用」；release 与旧版同签名，可直接覆盖安装）。
 4. 打开「平安京对局档案」→「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
 
