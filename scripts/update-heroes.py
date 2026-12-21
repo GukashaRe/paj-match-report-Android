@@ -7,12 +7,14 @@
   1. 下载 https://comp-sync.webapp.163.com/g78_hero/free_convey 保存为 free_convey.json
   2. 下载 https://comp-sync.webapp.163.com/g78_pics/api? 保存为 g78_pics.json
   3. 下载 https://comp-sync.webapp.163.com/g78_mantra/free_convey? 保存为 g78_mantra.json
-  4. python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json
+  4. 下载 https://comp-sync.webapp.163.com/g78_talent/free_convey? 保存为 g78_talent.json
+  5. python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json g78_talent.json
 
 `g78_pics` 的 `path_dict` 把资源相对路径映射为 CDN 图片 URL：
   式神卡片（大头照/立绘）、式神头像、技能图标（图标路径）、皮肤全身像/头像（皮肤预览图）、
-  灵咒图标与灵咒预览图。
+  灵咒图标与灵咒预览图、阴阳术图标。
 `g78_mantra` 提供灵咒 ID → 名称 / 冷却 / 解锁等级 / 技能描述 / 图标 / 预览图。
+`g78_talent` 提供阴阳术 ID → 名称 / 说明 / 图标（说明保留官方颜色标记）。
 只使用原始 JSON 的字段；不会上传任何内容。GitHub Actions（.github/workflows/hero-names.yml）
 每周自动执行本脚本并校验/提交变化。
 """
@@ -22,19 +24,21 @@ import re
 import sys
 from pathlib import Path
 
-if len(sys.argv) < 4:
+if len(sys.argv) < 5:
     print(__doc__)
     sys.exit(1)
 
 src = Path(sys.argv[1])
 pics_src = Path(sys.argv[2])
 mantra_src = Path(sys.argv[3])
+talent_src = Path(sys.argv[4])
 root = Path(__file__).resolve().parent.parent
 dst = root / 'app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt'
 details_dst = root / 'app/src/main/assets/hero_details.json'
 SOURCE_URL = 'https://comp-sync.webapp.163.com/g78_hero/free_convey'
 PICS_URL = 'https://comp-sync.webapp.163.com/g78_pics/api?'
 MANTRA_URL = 'https://comp-sync.webapp.163.com/g78_mantra/free_convey?'
+TALENT_URL = 'https://comp-sync.webapp.163.com/g78_talent/free_convey?'
 
 j = json.loads(src.read_text(encoding='utf-8'))
 data = j['data']
@@ -48,6 +52,10 @@ assert isinstance(path_dict, dict) and len(path_dict) > 1000, 'unexpected g78_pi
 mantra_payload = json.loads(mantra_src.read_text(encoding='utf-8'))
 mantra_data = mantra_payload.get('data')
 assert isinstance(mantra_data, dict) and len(mantra_data) >= 10, 'unexpected g78_mantra payload (missing data)'
+
+talent_payload = json.loads(talent_src.read_text(encoding='utf-8'))
+talent_data = talent_payload.get('data')
+assert isinstance(talent_data, dict) and len(talent_data) >= 50, 'unexpected g78_talent payload (missing data)'
 
 
 def image_url(path):
@@ -263,13 +271,40 @@ for key, m in sorted(mantra_data.items(), key=lambda kv: int(kv[0])):
 missing_mantras = sorted({str(mid) for o in data.values() for mid in (o.get('推荐灵咒') or []) if str(mid) not in mantras})
 assert not missing_mantras, f'mantra ids recommended by heroes missing from g78_mantra: {missing_mantras}'
 
+# ───────────────────────── 阴阳术（g78_talent） ─────────────────────────
+talents = {}
+for key, t in sorted(talent_data.items(), key=lambda kv: int(kv[0])):
+    if not isinstance(t, dict):
+        continue
+    tid = str(t.get('阴阳术ID') or key)
+    tname = str(t.get('阴阳术名称') or '').strip()
+    if not tname:
+        continue
+    talents[tid] = {
+        'id': tid,
+        'name': tname,
+        'description': clean_description(t.get('阴阳术说明') or ''),
+        'icon': image_url(t.get('图标路径')),
+    }
+
+# 0 是官方数据表示“空槽位”的占位，不算缺失；其余推荐阴阳术 ID 必须全部可解析
+missing_talents = sorted({
+    str(tid)
+    for o in data.values()
+    for tid in (o.get('推荐阴阳术') or [])
+    if int(tid) != 0 and str(tid) not in talents
+})
+assert not missing_talents, f'talent ids recommended by heroes missing from g78_talent: {missing_talents}'
+
 out = {
     'source': SOURCE_URL,
     'picsSource': PICS_URL,
     'mantraSource': MANTRA_URL,
+    'talentSource': TALENT_URL,
     'count': len(heroes),
     'heroes': heroes,
     'mantras': mantras,
+    'talents': talents,
 }
 details_dst.parent.mkdir(parents=True, exist_ok=True)
 details_dst.write_text(json.dumps(out, ensure_ascii=False, sort_keys=True, separators=(',', ':')), encoding='utf-8', newline='\n')
@@ -283,4 +318,5 @@ mantra_previews = sum(1 for m in mantras.values() if m.get('preview'))
 print(f'wrote {dst} ({len(pairs)} heroes)')
 print(f'wrote {details_dst} ({details_dst.stat().st_size} bytes, {len(heroes)} heroes; '
       f'cards {with_card}, skill icons {skill_icons}/{skill_total}, skin images {skin_images}/{skin_total}; '
-      f'mantras {len(mantras)}, mantra icons {mantra_icons}/{len(mantras)}, previews {mantra_previews})')
+      f'mantras {len(mantras)}, mantra icons {mantra_icons}/{len(mantras)}, previews {mantra_previews}; '
+      f'talents {len(talents)})')

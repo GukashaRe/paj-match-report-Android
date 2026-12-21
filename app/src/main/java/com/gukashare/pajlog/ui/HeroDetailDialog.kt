@@ -47,6 +47,7 @@ import com.gukashare.pajlog.data.HeroDetailsRepository
 import com.gukashare.pajlog.data.HeroMantraDetail
 import com.gukashare.pajlog.data.HeroSkillDetail
 import com.gukashare.pajlog.data.HeroSkinDetail
+import com.gukashare.pajlog.data.HeroTalentDetail
 
 /**
  * 点击对局卡片里的式神名 / Ban 名后弹窗展示的式神详情。
@@ -58,6 +59,9 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
     val detail = remember(heroId) { HeroDetailsRepository.load(ctx, heroId) }
     val mantras = remember(heroId) {
         detail?.spirits?.mapNotNull { HeroDetailsRepository.loadMantra(ctx, it.toString()) } ?: emptyList()
+    }
+    val talents = remember(heroId) {
+        detail?.onmyoji?.filter { it != 0 }?.mapNotNull { HeroDetailsRepository.loadTalent(ctx, it.toString()) } ?: emptyList()
     }
     val dark = isSystemInDarkTheme()
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.87f).dp
@@ -197,9 +201,44 @@ fun HeroDetailDialog(heroId: String, onDismiss: () -> Unit) {
                             Text("点灵咒卡片查看预览图（官方演示截图）", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
                         }
                     }
-                    if (detail.onmyoji.isNotEmpty()) {
-                        SectionDivider("推荐阴阳术（官方 ID）")
-                        Text(detail.onmyoji.joinToString(" / "), fontSize = 12.sp, lineHeight = 17.sp)
+                    if (detail.onmyoji.any { it != 0 }) {
+                        SectionDivider("推荐阴阳术")
+                        // 官方数据用 0 表示空槽位，不展示
+                        detail.onmyoji.filter { it != 0 }.forEach { id ->
+                            val t = talents.firstOrNull { it.id == id.toString() }
+                            if (t != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.Top,
+                                ) {
+                                    RemoteImage(
+                                        url = t.icon,
+                                        contentDescription = "${t.name} 阴阳术图标",
+                                        fallbackLabel = t.name,
+                                        fallbackFontSize = 18.sp,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surface),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(t.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        // 阴阳术说明同样按官方标记染色
+                                        Text(heroMarkup(t.description, dark), fontSize = 12.sp, lineHeight = 17.sp)
+                                    }
+                                }
+                            } else {
+                                Text("阴阳术 ID $id（未收录）", fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                        }
                     }
                     if (detail.equipment.isNotEmpty()) {
                         SectionDivider("推荐装备")

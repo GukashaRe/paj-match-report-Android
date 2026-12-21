@@ -45,7 +45,16 @@ data class HeroMantraDetail(
     val preview: String = "",
 )
 
-/** 式神详情（离线内置自网易官方 free_convey + g78_pics + g78_mantra 数据，仅保留展示需要的字段）。 */
+/** 阴阳术详情（来自官方 g78_talent/free_convey）：名称 / 说明（保留颜色标记）/ 图标。 */
+data class HeroTalentDetail(
+    val id: String,
+    val name: String,
+    /** 官方原文，保留 #cRRGGBB 颜色标记，由 heroMarkup() 渲染 */
+    val description: String = "",
+    val icon: String = "",
+)
+
+/** 式神详情（离线内置自网易官方 free_convey + g78_pics + g78_mantra + g78_talent 数据，仅保留展示需要的字段）。 */
 data class HeroDetail(
     val id: String,
     val name: String,
@@ -87,6 +96,7 @@ object HeroDetailsRepository {
 
     private var cache: Map<String, HeroDetail>? = null
     private var mantraCache: Map<String, HeroMantraDetail>? = null
+    private var talentCache: Map<String, HeroTalentDetail>? = null
 
     /** 加载某位式神详情；找不到或资源异常时返回 null（界面显示回退提示）。 */
     @Synchronized
@@ -106,10 +116,38 @@ object HeroDetailsRepository {
         return map[id.trim()]
     }
 
+    /** 加载阴阳术（如 7 → 秘术·豹袭）；找不到或资源异常时返回 null。id=0 是空槽位，不传入。 */
+    @Synchronized
+    fun loadTalent(context: Context, id: String?): HeroTalentDetail? {
+        if (id.isNullOrBlank() || id == "0") return null
+        val map = talentCache ?: runCatching { parseTalents(context.applicationContext) }.getOrElse { return null }
+            .also { talentCache = it }
+        return map[id.trim()]
+    }
+
     @Synchronized
     fun clearCache() {
         cache = null
         mantraCache = null
+        talentCache = null
+    }
+
+    private fun parseTalents(context: Context): Map<String, HeroTalentDetail> {
+        val text = context.assets.open("hero_details.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val obj = JSONObject(text).optJSONObject("talents") ?: return emptyMap()
+        val out = LinkedHashMap<String, HeroTalentDetail>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val t = obj.optJSONObject(k) ?: continue
+            out[k] = HeroTalentDetail(
+                id = k,
+                name = t.optString("name", ""),
+                description = t.optString("description", ""),
+                icon = t.optString("icon", ""),
+            )
+        }
+        return out
     }
 
     private fun parseMantras(context: Context): Map<String, HeroMantraDetail> {

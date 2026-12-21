@@ -42,12 +42,15 @@ jobs:
           URL='https://comp-sync.webapp.163.com/g78_hero/free_convey'
           PICS_URL='https://comp-sync.webapp.163.com/g78_pics/api?'
           MANTRA_URL='https://comp-sync.webapp.163.com/g78_mantra/free_convey?'
+          TALENT_URL='https://comp-sync.webapp.163.com/g78_talent/free_convey?'
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$URL" -o "$RUNNER_TEMP/free_convey.json"
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$PICS_URL" -o "$RUNNER_TEMP/g78_pics.json"
           curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
             -A 'pajlog-hero-sync/1.0' "$MANTRA_URL" -o "$RUNNER_TEMP/g78_mantra.json"
+          curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
+            -A 'pajlog-hero-sync/1.0' "$TALENT_URL" -o "$RUNNER_TEMP/g78_talent.json"
           python - <<'PY'
           import json, os
           p = os.path.join(os.environ['RUNNER_TEMP'], 'free_convey.json')
@@ -73,10 +76,17 @@ jobs:
           assert isinstance(md, dict) and len(md) >= 10, f'unexpected g78_mantra payload: {type(md)}'
           assert all(isinstance(m, dict) and m.get('灵咒名称') and m.get('图标路径') for m in md.values()), 'invalid mantra entry in official data'
           print(f'official mantras: {len(md)} (name/cooldown/description/icon/preview)')
+
+          tp = os.path.join(os.environ['RUNNER_TEMP'], 'g78_talent.json')
+          tj = json.load(open(tp, encoding='utf-8'))
+          td = tj.get('data')
+          assert isinstance(td, dict) and len(td) >= 50, f'unexpected g78_talent payload: {type(td)}'
+          assert all(isinstance(t, dict) and t.get('阴阳术名称') and t.get('图标路径') for t in td.values()), 'invalid talent entry in official data'
+          print(f'official talents: {len(td)} (name/description/icon)')
           PY
 
       - name: Regenerate Heroes.kt from official data
-        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json" "$RUNNER_TEMP/g78_pics.json" "$RUNNER_TEMP/g78_mantra.json"
+        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json" "$RUNNER_TEMP/g78_pics.json" "$RUNNER_TEMP/g78_mantra.json" "$RUNNER_TEMP/g78_talent.json"
 
       - name: Validate generated mapping
         shell: bash
@@ -99,9 +109,12 @@ jobs:
           j = json.load(open('app/src/main/assets/hero_details.json', encoding='utf-8'))
           heroes = j.get('heroes') or {}
           mantras = j.get('mantras') or {}
+          talents = j.get('talents') or {}
           assert len(heroes) == len(pairs), f'hero_details.json has {len(heroes)} heroes, expected {len(pairs)}'
           assert len(mantras) >= 10, 'missing mantras in hero_details.json'
           assert all(str(m.get('icon') or '').startswith('https://') for m in mantras.values()), 'mantra icon url missing'
+          assert len(talents) >= 50, 'missing talents in hero_details.json'
+          assert all(str(t.get('icon') or '').startswith('https://') for t in talents.values()), 'talent icon url missing'
           assert j.get('count') == len(pairs), 'count mismatch in hero_details.json'
           for hid in ('1022', '1076', '1135'):
               h = heroes.get(hid) or {}
@@ -118,7 +131,14 @@ jobs:
                   assert m.get('name'), f'missing mantra {mid} referenced by hero {hid}'
                   assert str(m.get('icon') or '').startswith('https://'), f'missing mantra icon {mid}'
                   assert m.get('description'), f'missing mantra description {mid}'
-          print('hero_details.json entries:', len(heroes), 'with portrait/skill icons/skin images; mantras:', len(mantras))
+              for tid in (h.get('onmyoji') or []):
+                  if int(tid) == 0:
+                      continue
+                  t = talents.get(str(tid)) or {}
+                  assert t.get('name'), f'missing talent {tid} referenced by hero {hid}'
+                  assert str(t.get('icon') or '').startswith('https://'), f'missing talent icon {tid}'
+                  assert t.get('description'), f'missing talent description {tid}'
+          print('hero_details.json entries:', len(heroes), 'with portrait/skill icons/skin images; mantras:', len(mantras), 'talents:', len(talents))
           PY
 
       - name: Commit and push updated mapping (scheduled or manual run)
@@ -150,7 +170,8 @@ jobs:
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_hero/free_convey' -o free_convey.json"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_pics/api?' -o g78_pics.json"
             echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_mantra/free_convey?' -o g78_mantra.json"
-            echo "  python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json"
+            echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_talent/free_convey?' -o g78_talent.json"
+            echo "  python scripts/update-heroes.py free_convey.json g78_pics.json g78_mantra.json g78_talent.json"
             git status --short
             exit 1
           fi
