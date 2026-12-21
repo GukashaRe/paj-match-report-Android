@@ -1,0 +1,107 @@
+name: Hero names sync
+
+# 式神 ID → 名称映射的自动校验/更新：
+#   * 每周一 02:37 UTC（北京时间 10:37）定时检查官方数据
+#   * 也可以在 Actions 页面手动 Run workflow
+#   * 涉及 Heroes.kt / 更新脚本 / 本工作流的 PR 会做「是否过期」校验
+# 数据源：https://comp-sync.webapp.163.com/g78_hero/free_convey
+on:
+  schedule:
+    - cron: '37 2 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt
+      - scripts/update-heroes.py
+      - .github/workflows/hero-names.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hero-names-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Download and sanity-check official hero data
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL='https://comp-sync.webapp.163.com/g78_hero/free_convey'
+          curl -fsSL --retry 3 --retry-delay 3 --connect-timeout 20 --max-time 120 \
+            -A 'pajlog-hero-sync/1.0' "$URL" -o "$RUNNER_TEMP/free_convey.json"
+          python - <<'PY'
+          import json, os
+          p = os.path.join(os.environ['RUNNER_TEMP'], 'free_convey.json')
+          j = json.load(open(p, encoding='utf-8'))
+          data = j.get('data')
+          assert isinstance(data, dict) and len(data) >= 100, f'unexpected payload: {type(data)}'
+          ids = [int(o['式神ID']) for o in data.values()]
+          names = [o.get('式神名称') for o in data.values()]
+          assert len(ids) == len(set(ids)), 'duplicate hero ids in official data'
+          assert all(isinstance(n, str) and n.strip() for n in names), 'empty hero name in official data'
+          print(f'official heroes: {len(ids)} (ids {min(ids)}-{max(ids)})')
+          PY
+
+      - name: Regenerate Heroes.kt from official data
+        run: python scripts/update-heroes.py "$RUNNER_TEMP/free_convey.json"
+
+      - name: Validate generated mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import re
+          path = 'app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt'
+          s = open(path, encoding='utf-8').read()
+          pairs = re.findall(r'^\s*(\d+) to "([^"]+)",\s*$', s, flags=re.M)
+          assert len(pairs) >= 100, f'too few heroes: {len(pairs)}'
+          ids = [int(i) for i, _ in pairs]
+          assert len(ids) == len(set(ids)), 'duplicate hero ids in Heroes.kt'
+          assert all(name.strip() for _, name in pairs), 'empty hero name in Heroes.kt'
+          for wanted in ('1022', '1076', '1135'):
+              assert wanted in ids, f'missing expected hero id {wanted}'
+          print('Heroes.kt entries:', len(pairs))
+          PY
+
+      - name: Commit and push updated mapping (scheduled or manual run)
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt; then
+            echo "Hero names already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt
+          git commit -m "chore(heroes): 同步网易式神数据（自动更新）"
+          git push
+          echo "Heroes.kt updated and pushed."
+          git show --stat --oneline HEAD
+
+      - name: Fail pull requests when mapping is out of date
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -- app/src/main/java/com/gukashare/pajlog/parse/Heroes.kt; then
+            echo "::error::Heroes.kt is out of date with official hero data. Run:"
+            echo "  curl -fsSL 'https://comp-sync.webapp.163.com/g78_hero/free_convey' -o free_convey.json"
+            echo "  python scripts/update-heroes.py free_convey.json"
+            git diff --stat
+            exit 1
+          fi
+          echo "Heroes.kt matches official data."

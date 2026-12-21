@@ -5,12 +5,12 @@ package com.gukashare.pajlog.parse
  *
  * 数据来源：网易官方式神数据接口
  *   https://comp-sync.webapp.163.com/g78_hero/free_convey
- * 抓取日期：2026-12-21；只取 JSON 里每个式神对象的 `式神ID` 与 `式神名称` 两个字段，
+ * 只取 JSON 里每个式神对象的 `式神ID` 与 `式神名称` 两个字段，
  * 共 142 位式神（式神ID 1001–1156）。不依赖网络，运行时只是查表。
  *
  * 若将来游戏新增式神导致 ID 查不到：界面会退回显示原始数字 ID；
- * 可重新从上面的接口抓取 JSON 并更新本文件里的 NAMES 表。
- * 该数据仅用于游戏内容展示（英雄/Ban 名称），与官方数据接口的版权归网易所有。
+ * 可用 scripts/update-heroes.py 从上面的接口重新生成本文件。
+ * 该数据仅用于游戏内容展示（英雄/Ban 名称），版权归网易所有。
  */
 object HeroNames {
 
@@ -159,7 +159,7 @@ object HeroNames {
         1156 to "西凉",
     )
 
-    /** 142 位式神的数量（可用于自检数据是否完整） */
+    /** 式神数量（自检数据完整性） */
     val size: Int get() = NAMES.size
 
     /** 式神 ID → 名称；未知或非数字返回 null */

@@ -293,6 +293,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| main | 新增 `hero-names.yml`：每周自动抓取官方式神数据校验/更新 `Heroes.kt`，过期自动提交；PR 过期则失败 |
 | 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；已配置专属 release 签名 secrets 并重跑发布（证书 SHA-256 `037c953a…`）；`versionName` 与 tag 一致性校验 |
 | 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
@@ -309,6 +310,16 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
   只提取每个式神对象的 `式神ID` 与 `式神名称` 字段，内置于 `parse/Heroes.kt`，运行时不联网查表。
   可运行 `scripts/update-heroes.py <free_convey.json>` 重新生成（接口结构或数据变化时需自行调整）。
 - 该数据与游戏名称的版权归网易所有，本项目仅将其用于本机英雄/Ban 名称展示。
+
+### 式神映射的自动校验 / 更新（GitHub Actions）
+
+`.github/workflows/hero-names.yml`：
+
+- **定时**：每周一 02:37 UTC（北京时间 10:37）抓取官方 `free_convey` JSON → 运行 `scripts/update-heroes.py` 重新生成 `Heroes.kt` → 校验（≥100 位、ID 唯一、名称非空、已知 ID 1022/1076/1135 存在）
+- **有变化**：`schedule` / 手动 `workflow_dispatch` 时自动以 `github-actions[bot]` 提交并推送到 `main`（`chore(heroes): 同步网易式神数据（自动更新）`）；无变化则 no-op
+- **手动运行**：Actions 页面选 **Hero names sync → Run workflow**
+- **PR 校验**：改动 `Heroes.kt` / `scripts/update-heroes.py` / 本工作流的 PR 会重新抓取并比对；若 `Heroes.kt` 已过期则检查失败并提示更新命令
+- 网络失败或返回结构异常时直接失败，不会改动文件
 
 ## 相关项目
 
