@@ -67,6 +67,11 @@ class PreMatchOverlayService : Service() {
     /** false = 默认的紧凑模式（只占一小块）；true = 详情模式（全字段表格） */
     private var detailMode = false
 
+    // 圆球模式（默认形态）＋靠边隐藏
+    private var ballView: OverlayBallView? = null
+    private var ballParams: WindowManager.LayoutParams? = null
+    private var minimized = true
+
     private var service: IPajLogService? = null
     private var bound = false
 
@@ -110,7 +115,7 @@ class PreMatchOverlayService : Service() {
             stopSelf()
             return
         }
-        attachOverlay()
+        attachBall()
         startPolling()
     }
 
@@ -133,6 +138,11 @@ class PreMatchOverlayService : Service() {
         } catch (_: Throwable) {
         }
         rootView = null
+        try {
+            windowManager?.removeView(ballView)
+        } catch (_: Throwable) {
+        }
+        ballView = null
         try {
             if (bound || service != null) Shizuku.unbindUserService(serviceArgs, connection, true)
         } catch (_: Throwable) {
@@ -232,6 +242,7 @@ class PreMatchOverlayService : Service() {
         } else {
             "已更新 · 每 ${POLL_MS / 1000} 秒只读检查 log.txt（本机）"
         }
+        ballView?.showBadge = snapshot != null
         render()
     }
 
@@ -337,6 +348,14 @@ class PreMatchOverlayService : Service() {
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+        val shrink = TextView(this).apply {
+            text = "圆球"
+            style(11.5f, "#FFA8D8CC")
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setOnClickListener { minimizeToBall() }
+        }
+        header.addView(shrink)
+
         val toggle = TextView(this).apply {
             text = "详情 ▾"
             style(11.5f, "#FFA8D8CC")
@@ -403,6 +422,16 @@ class PreMatchOverlayService : Service() {
                         }
                         return true
                     }
+                    MotionEvent.ACTION_UP -> {
+                        // 拖到屏幕左右边缘 → 收成圆球并靠边隐藏
+                        val screenW = resources.displayMetrics.widthPixels
+                        if (params.x <= dp(24)) {
+                            minimizeToBall(-1)
+                        } else if (params.x + params.width >= screenW - dp(24)) {
+                            minimizeToBall(1)
+                        }
+                        return true
+                    }
                 }
                 return false
             }
@@ -453,6 +482,180 @@ class PreMatchOverlayService : Service() {
             wm.updateViewLayout(root, params)
         } catch (_: Throwable) {
         }
+    }
+
+    // ───────────────────────── 圆球模式（默认）＋靠边隐藏 ─────────────────────────
+
+    /** 悬浮球：应用图标裁圆的 54dp 圆球；可拖动；单击展开面板 */
+    private fun attachBall(initialX: Int? = null, initialY: Int? = null, side: Int = 0) {
+        if (ballView != null) return
+        val wm = windowManager ?: return
+        val dm = resources.displayMetrics
+        val size = dp(54)
+        val ball = OverlayBallView(this).apply { showBadge = snapshot != null }
+        val params = WindowManager.LayoutParams(
+            size, size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = initialX ?: (dm.widthPixels - size - dp(8))
+            y = initialY ?: dp(120)
+        }
+
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        ball.setOnTouchListener(object : View.OnTouchListener {
+            private var downRawX = 0f
+            private var downRawY = 0f
+            private var startX = 0
+            private var startY = 0
+            private var moved = false
+
+            override fun onTouch(v: View?, e: MotionEvent?): Boolean {
+                if (e == null) return false
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = e.rawX
+                        downRawY = e.rawY
+                        startX = params.x
+                        startY = params.y
+                        moved = false
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downRawX
+                        val dy = e.rawY - downRawY
+                        if (!moved && (Math.abs(dx) > slop || Math.abs(dy) > slop)) moved = true
+                        if (moved) {
+                            params.x = startX + dx.toInt()
+                            params.y = startY + dy.toInt()
+                            try {
+                                wm.updateViewLayout(ball, params)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) {
+                            // 单击圆球 → 展开紧凑面板
+                            expandFromBall()
+                            return true
+                        }
+                        val screenW = resources.displayMetrics.widthPixels
+                        val screenH = resources.displayMetrics.heightPixels
+                        val cx = params.x + size / 2
+                        when {
+                            params.x <= dp(24) || cx < dp(36) -> dockBall(-1, params.y + size / 2)
+                            params.x + size >= screenW - dp(24) || cx > screenW - dp(36) ->
+                                dockBall(1, params.y + size / 2)
+                            else -> {
+                                params.y = params.y.coerceIn(dp(30), screenH - size - dp(40))
+                                try {
+                                    wm.updateViewLayout(ball, params)
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        }
+                        return true
+                    }
+                }
+                return false
+            }
+        })
+
+        try {
+            wm.addView(ball, params)
+        } catch (t: Throwable) {
+            status = "无法显示悬浮球：${t.message}"
+            stopSelf()
+            return
+        }
+        ballView = ball
+        ballParams = params
+        if (side != 0) dockBall(side, params.y + size / 2)
+    }
+
+    private fun removeBall() {
+        val b = ballView ?: return
+        try {
+            windowManager?.removeView(b)
+        } catch (_: Throwable) {
+        }
+        ballView = null
+    }
+
+    /** 靠边隐藏：把球大部分挪到屏幕外，只留 18dp 的弧边可点、可拖回来 */
+    private fun dockBall(side: Int, centerY: Int) {
+        val params = ballParams ?: return
+        val ball = ballView ?: return
+        val wm = windowManager ?: return
+        val dm = resources.displayMetrics
+        val size = params.width
+        val sliver = dp(26)
+        params.x = if (side < 0) -size + sliver else dm.widthPixels - sliver
+        params.y = (centerY - size / 2).coerceIn(dp(40), dm.heightPixels - size - dp(50))
+        ball.alpha = 0.88f
+        try {
+            wm.updateViewLayout(ball, params)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** 单击圆球：移除球，显示紧凑面板（放在球原来那一侧） */
+    private fun expandFromBall() {
+        val bp = ballParams
+        val bx = bp?.x ?: 0
+        val by = bp?.y ?: dp(90)
+        val bw = bp?.width ?: dp(54)
+        val dm = resources.displayMetrics
+        removeBall()
+        ballParams = null
+        minimized = false
+        detailMode = false
+        attachOverlay()
+        val pp = overlayParams ?: return
+        val leftSide = bx + bw / 2 < dm.widthPixels / 2
+        pp.x = if (leftSide) dp(8) else (dm.widthPixels - pp.width - dp(8)).coerceAtLeast(dp(8))
+        pp.y = by.coerceIn(dp(60), (dm.heightPixels - dp(320)).coerceAtLeast(dp(60)))
+        windowManager?.let { wm ->
+            rootView?.let { r ->
+                try {
+                    wm.updateViewLayout(r, pp)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        toggleButton?.text = "详情 ▾"
+        render()
+        applyModeHeight()
+    }
+
+    /** 面板 → 收起为圆球并靠边隐藏；side=0 时按面板所在的左右半边决定 */
+    private fun minimizeToBall(side: Int = 0) {
+        val pp = overlayParams
+        val dm = resources.displayMetrics
+        val screenW = dm.widthPixels
+        val chosen = if (side != 0) side else if ((pp?.x ?: 0) + (pp?.width ?: 0) / 2 < screenW / 2) -1 else 1
+        val anchorY = (pp?.y ?: dp(90)) + dp(28)
+        val root = rootView
+        if (root != null) {
+            try {
+                windowManager?.removeView(root)
+            } catch (_: Throwable) {
+            }
+        }
+        rootView = null
+        bodyScroll = null
+        bodyContainer = null
+        toggleButton = null
+        overlayParams = null
+        detailMode = false
+        minimized = true
+        val size = dp(54)
+        val startX = if (chosen < 0) dp(20) else screenW - size - dp(20)
+        attachBall(initialX = startX, initialY = anchorY - size / 2, side = chosen)
     }
 
     private fun render() {
