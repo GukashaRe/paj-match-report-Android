@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 分享图只写到 cache/share/，不暴露外部存储或其他目录 -->
+    <cache-path name="shared_images" path="share/" />
+</paths>

@@ -444,7 +444,8 @@ private fun OverlayCard(c: AppController) {
 private fun PrivacyNote() {
     Text(
         "隐私：日志与解析统计只在本机处理，不会上传。\n" +
-            "网络仅用于加载游戏官方 CDN 上的玩家头像（http://moba.fp.ps.netease.com）。\n" +
+            "网络仅访问官方公开资源：图片 CDN（玩家头像、式神/皮肤/灵咒）与官方胜率榜 API（comp-sync.webapp.163.com）。\n" +
+            "分享图在本机生成，只含敌我阵容（其他玩家昵称已部分脱敏）；由你通过系统分享面板发送给所选 App。\n" +
             "Shizuku 仅用于以 shell 身份读取日志文件的 Android/data 目录；本工具只用于赛后个人复盘，非官方工具。",
         fontSize = 11.sp,
         color = MaterialTheme.colorScheme.outline,
@@ -622,7 +623,11 @@ private fun MatchCard(m: Match, myGuid: String) {
                 fontSize = 12.sp,
             )
             Text("信号 ${m.signals ?: "—"} · 打字 ${if (m.typeMsgs > 0) "${m.typeMsgs} 条/${m.typeChars} 字" else "—"} · 投降 ${m.surrenderRounds} 轮", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
-            Text(if (expanded) "收起 ▴" else "展开详情 ▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (expanded) "收起 ▴" else "展开详情 ▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                ShareMatchButton(m, myGuid)
+            }
 
             if (expanded) {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))

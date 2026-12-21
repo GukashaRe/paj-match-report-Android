@@ -49,6 +49,17 @@
                 android:value="pre_match_local_log_overlay" />
         </service>
 
+        <!-- 分享图：cache/share/ 下的 PNG 通过 FileProvider 临时授权给系统分享面板选中的 App -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Shizuku API：从 Shizuku 管理器接收 binder（权限与 meta-data 由 provider 库合并进来） -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
