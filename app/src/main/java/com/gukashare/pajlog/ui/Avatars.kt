@@ -27,20 +27,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
- * 玩家头像加载（零依赖：HttpURLConnection + BitmapFactory）。
+ * 图片加载缓存（OkHttp + BitmapFactory）。
  *
- * 日志里 `players_info[guid].icon` 有两种值：
- *   * 字符串：玩家自定义头像的 URL（moba.fp.ps.netease.com 的 http 图片）
- *   * 数字：默认头像 id，没有 URL —— 这时用昵称首字占位
+ * 同时服务：
+ *   * 玩家头像：日志 `players_info[guid].icon` 的 URL（moba.fp.ps.netease.com 的 http 图片）
+ *   * 式神图片：大头照 / 技能缩略图 / 皮肤预览图（yysmoba.fp.ps.netease.com 的 https 图片）
+ * 数字 icon 是默认头像 id（没有 URL），或加载失败/无网络时由调用方显示昵称首字占位。
  *
- * 只有 http 图片加载会联网（manifest 已声明 INTERNET，并且 network_security_config
- * 只允许该域名的明文访问）；日志与解析结果永远不离开本机。
+ * 只有图片加载会联网（manifest 已声明 INTERNET，network_security_config 只对头像域名放行明文 http）；
+ * 日志与解析结果永远不离开本机。
  */
 object AvatarCache {
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .retryOnConnectionFailure(true)
+        .build()
+
     private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
@@ -55,21 +66,17 @@ object AvatarCache {
         cache.get(url)?.let { return@withContext it }
         if (hasFailed(url)) return@withContext null
         val bmp = try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8000
-                readTimeout = 10000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) paj-log")
-                setRequestProperty("Accept", "image/*")
-            }
-            try {
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android) paj-log")
+                .header("Accept", "image/*")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    response.body?.bytes()?.let { data -> BitmapFactory.decodeByteArray(data, 0, data.size) }
                 } else {
                     null
                 }
-            } finally {
-                conn.disconnect()
             }
         } catch (_: Throwable) {
             null

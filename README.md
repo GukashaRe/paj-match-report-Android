@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.7.0-informational)]()
+[![Version](https://img.shields.io/badge/version-0.7.1-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.7.0**（versionCode 12）
+- 当前版本：**0.7.1**（versionCode 13）
 
 ## 功能
 
@@ -154,7 +154,7 @@
 纯 Kotlin 解析：PyLiteral → LogScanner（逐行事件识别 + inWindow/inNet 窗口归属）
   │  → Match / Conn 模型 → Stats（合并去重 / 总览 / 每日 / 个人定位）
   ▼
-Compose 界面：首页 / 报告 / 对局详情 / 头像（HttpURLConnection + LRU）
+Compose 界面：首页 / 报告 / 对局详情 / 头像与式神图片（OkHttp + LRU）
       + 赛前悬浮窗：前台服务，每 3 秒只读增量 log.txt → LogScanner.scanPreMatch → 悬浮球/面板/详情表格
 ```
 
@@ -264,7 +264,7 @@ app/src/main/java/com/gukashare/pajlog/
 │   └── Format.kt                      时间/数字格式化与均值
 └── ui/
     ├── App.kt                         Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock / OverlayCard
-    ├── Avatars.kt                     零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
+    ├── Avatars.kt                     图片加载与缓存：OkHttp + BitmapFactory + 8MB LRU 缓存
     ├── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
     ├── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
     └── RemoteImage.kt                 远程图片（式神大头照/技能图标/皮肤预览），复用头像 LRU 缓存
@@ -313,6 +313,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.7.1 | 图片网络请求从 HttpURLConnection 迁移到 **OkHttp 5.5.1**（connect/read/call 超时、跟随重定向、连接重试；仍复用同一个 8MB LRU + 失败缓存；R8 自动带 OkHttp consumer rules） |
 | 0.7.0 | 式神详情新增式神大头照/立绘、技能缩略图、皮肤预览图（点开大图）；图片 URL 来自官方 `g78_pics/api?` 的 path_dict HTTPS 映射；hero-names 工作流同时抓取并校验两个接口；`hero_details.json` 约 1.0 MB |
 | 0.6.1 | 多渠道共存时可选择渠道（自动/指定渠道，悬浮窗同步跟随，日志标注所属渠道）；技能描述按官方标记染色（法术伤害紫/物理伤害红等）；过滤技能成长模板占位符（`{damage[1].base}` 等）并替换描述中未解析占位符 |
 | 0.6.0 | 点击英雄名 / Ban 名查看式神详情（式神技能、属性/成长、加点、装备、攻略、传记、皮肤、CV）；新增离线 `assets/hero_details.json`（约 720 KB）；hero-names 工作流同步/校验 `Heroes.kt` + `hero_details.json` |

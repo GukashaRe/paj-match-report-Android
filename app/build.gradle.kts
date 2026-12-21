@@ -20,8 +20,8 @@ android {
         applicationId = "com.gukashare.pajlog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.7.0"
+        versionCode = 13
+        versionName = "0.7.1"
     }
 
     signingConfigs {
@@ -77,6 +77,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    // 图片网络请求（玩家头像 / 式神大头照 / 技能图标 / 皮肤预览图）：OkHttp
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
     // Shizuku：api 负责 binder/权限/UserService，provider 负责从 Shizuku 管理器接收 binder
     implementation("dev.rikka.shizuku:api:13.1.5")
