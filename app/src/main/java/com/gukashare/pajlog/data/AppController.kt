@@ -95,7 +95,7 @@ class AppController(private val app: Application) {
 
     private val serviceArgs = Shizuku.UserServiceArgs(
         ComponentName(app.packageName, PajLogService::class.java.name)
-    ).daemon(false).processNameSuffix("log").debuggable(false).version(1)
+    ).daemon(false).processNameSuffix("log").debuggable(false).version(2)
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {

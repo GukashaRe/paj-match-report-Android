@@ -15,4 +15,7 @@ interface IPajLogService {
 
     // 从 offset 开始最多读 length 字节；到 EOF 返回空数组。单次最多 512KB，避免 Binder 事务超限。
     byte[] readChunk(String path, long offset, int length) = 3;
+
+    // 文件字节数（用于赛前悬浮窗轮询 tail）；不存在返回 -1
+    long fileSize(String path) = 4;
 }

@@ -14,6 +14,7 @@ import com.gukashare.pajlog.parse.summarize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -95,4 +96,44 @@ class LogScannerTest {
 
         assertFalse("真实日志不应有大量解析告警", scan.problems.size > 4)
     }
+
+    @Test
+    fun preMatchSnapshotFromCombatLine() {
+        val candidates = listOfNotNull(
+            System.getenv("PAJ_TEST_LOG"),
+            "../../2026年12月5日00点19分.txt",
+            "C:/Users/Hakuzosu/paj_log/2026年12月5日00点19分.txt",
+        ).map { File(it) }
+        val file = candidates.firstOrNull { it.exists() }
+        assumeTrue("找不到 12-04 测试日志，跳过", file != null)
+
+        val lines = file!!.readText(Charsets.UTF_8).lineSequence()
+            .filter { it.contains("Recieve CombatGameStart") }.toList()
+        assertEquals(4, lines.size)
+
+        // 第 1 局：敌方 5 人机（无隐藏分），我方均隐藏分 1170.8
+        val s1 = LogScanner.scanPreMatch(lines[0])
+        assertNotNull(s1)
+        assertEquals(10, s1!!.allies.size + s1.enemies.size)
+        assertEquals(5, s1.enemies.size)
+        assertTrue(s1.enemies.all { it.isRobot })
+        assertEquals(1170.8, s1.allyAvgElo!!, 0.05)
+        assertNull("纯人机敌方的隐藏分均值为空", s1.enemyAvgElo)
+        assertTrue(s1.allies.any { it.isMe })
+
+        // 第 2 局：10 个真人；我方均隐藏分 1209、敌方均 1404.8，我 1156
+        val s2 = LogScanner.scanPreMatch(lines[1])
+        assertNotNull(s2)
+        assertEquals(10, s2!!.allies.size + s2.enemies.size)
+        assertTrue(s2.allies.none { it.isRobot } && s2.enemies.none { it.isRobot })
+        assertEquals(1209.0, s2.allyAvgElo!!, 0.05)
+        assertEquals(1404.8, s2.enemyAvgElo!!, 0.05)
+        assertEquals(1156.0, s2.myElo!!, 0.0)
+        assertTrue("敌方应有双排/车队标记", s2.enemies.any { it.teamLabel != "—" })
+        assertTrue("应解析到位置倾向字段", (s2.allies + s2.enemies).any { it.tendency != null })
+        assertNotNull("应给出我 vs 队均隐藏分差", s2.deltaVsTeamMean)
+        assertNotNull("应给出是否全队最低分", s2.isTeamLowest)
+    }
+
+
 }

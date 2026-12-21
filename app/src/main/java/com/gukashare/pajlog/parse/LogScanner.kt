@@ -463,4 +463,79 @@ object LogScanner {
 
         return ScanResult(matches, conns, problems)
     }
+
+    /**
+     * 赛前快照：从一条 CombatGameStart 行解析当前对局双方 10 人的基础信息与简单汇总。
+     * 供赛前悬浮窗使用；不改变 scanText 的任何既有逻辑。
+     */
+    fun scanPreMatch(line: String): PreMatchSnapshot? {
+        if (!line.startsWith("[")) return null
+        val end = line.indexOf(']')
+        if (end < 12) return null
+        val time = line.substring(1, end)
+        val secs = hmsToSecs(time) ?: return null
+        val rc = parseCombat(line, time, secs) ?: return null
+        val (factions, players) = buildPlayers(rc.v, rc.myGuid)
+        if (factions.isEmpty() || players.isEmpty()) return null
+
+        val allyIdx = factions.indexOfFirst { it.any { g -> g == rc.myGuid } }.let { if (it < 0) 0 else it }
+        var cursor = 0
+        val buckets = ArrayList<List<Player>>()
+        for (fac in factions) {
+            val take = fac.size
+            buckets.add(players.subList(cursor, cursor + take).toList())
+            cursor += take
+        }
+        val alliesRaw = buckets.getOrNull(allyIdx) ?: emptyList()
+        val enemiesRaw = buckets.filterIndexed { j, _ -> j != allyIdx }.flatten()
+        val groupCounts = players.filter { !it.isRobot && it.groupGuid.isNotEmpty() }
+            .groupingBy { it.groupGuid }.eachCount()
+        val infoById = rc.v.get("players_info")
+
+        fun toPre(p: Player, ally: Boolean): PreMatchPlayer {
+            val info = infoById?.get(p.guid)
+            val rec = info?.get("recommend_positions")?.asArr()?.mapNotNull { it.asNum() } ?: emptyList()
+            val cnt = if (p.groupGuid.isEmpty() || p.isRobot) 0 else (groupCounts[p.groupGuid] ?: 0)
+            return PreMatchPlayer(
+                guid = p.guid, name = p.name, isRobot = p.isRobot, isMe = p.guid == rc.myGuid, ally = ally,
+                rankLevel = p.rankLevel, rankScore = p.rankScore, matchScore = p.matchScore,
+                modelRankElo = p.modelRankElo, amendedScore = p.amendedScore,
+                groupGuid = p.groupGuid, teamLabel = if (cnt >= 2) groupLabelFor(cnt) else "—",
+                expTags = p.expTags(),
+                tendency = info?.numOr("tendency"),
+                tendencyMain = info?.numOr("tendency_main"),
+                tendencyUsed = info?.numOr("tendency_used"),
+                recommendPositions = rec,
+                isFillIn = info?.get("is_fill_in")?.asBool(),
+            )
+        }
+
+        val allies = alliesRaw.map { toPre(it, true) }
+        val enemies = enemiesRaw.map { toPre(it, false) }
+
+        val myElo = alliesRaw.firstOrNull { it.guid == rc.myGuid }?.elo()
+        val teamMeanElo = collectMean(alliesRaw.filter { it.guid != rc.myGuid }) { it.elo() }
+        val teamElos = alliesRaw.mapNotNull { it.elo() }
+        val isLowest = if (myElo != null && teamElos.isNotEmpty()) teamElos.minOrNull() == myElo else null
+        val delta = if (myElo != null && teamMeanElo != null) myElo - teamMeanElo else null
+
+        return PreMatchSnapshot(
+            time = time,
+            mapName = rc.v.strOr("map_name", "?"),
+            mapGuid = rc.v.strOr("map_guid", ""),
+            myGuid = rc.myGuid,
+            allies = allies,
+            enemies = enemies,
+            allyAvgElo = collectMean(alliesRaw) { it.elo() },
+            enemyAvgElo = collectMean(enemiesRaw) { it.elo() },
+            allyAvgMatch = collectMean(alliesRaw) { it.matchScore },
+            enemyAvgMatch = collectMean(enemiesRaw) { it.matchScore },
+            myElo = myElo,
+            teamMeanElo = teamMeanElo,
+            deltaVsTeamMean = delta,
+            isTeamLowest = isLowest,
+        )
+    }
+
+
 }

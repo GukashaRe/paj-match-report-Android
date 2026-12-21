@@ -5,6 +5,12 @@
          network_security_config 只对该域名放行明文 http。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 赛前悬浮窗（只读本机日志；不联网不上传，不做公屏播报） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Android 11+ 包可见性：用于检测/打开 Shizuku 管理器 -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -25,6 +31,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 赛前悬浮窗：前台服务 + TYPE_APPLICATION_OVERLAY；Android 14+ 使用 specialUse 类型 -->
+        <service
+            android:name=".overlay.PreMatchOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="pre_match_local_log_overlay" />
+        </service>
 
         <!-- Shizuku API：从 Shizuku 管理器接收 binder（权限与 meta-data 由 provider 库合并进来） -->
         <provider

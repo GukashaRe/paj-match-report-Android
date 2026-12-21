@@ -1,6 +1,11 @@
 package com.gukashare.pajlog.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +61,7 @@ import com.gukashare.pajlog.data.AppController
 import com.gukashare.pajlog.data.LogFileInfo
 import com.gukashare.pajlog.data.ReportData
 import com.gukashare.pajlog.data.ShizukuState
+import com.gukashare.pajlog.overlay.PreMatchOverlayService
 import com.gukashare.pajlog.parse.DayStat
 import com.gukashare.pajlog.parse.Match
 import com.gukashare.pajlog.parse.Player
@@ -142,6 +149,7 @@ fun HomeScreen(c: AppController) {
         ) {
             ShizukuCard(c)
             c.error?.let { ErrorCard(it) { c.clearError() } }
+            OverlayCard(c)
             if (c.shizukuState == ShizukuState.READY) {
                 FilesCard(c)
                 CustomDirRow(customDir, { customDir = it }) {
@@ -288,6 +296,67 @@ private fun ErrorCard(text: String, onDismiss: () -> Unit) {
             Text(text, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("知道了") }
+            }
+        }
+    }
+}
+
+/**
+ * 唯一的赛前悬浮窗入口：仅申请悬浮窗权限并启动 PreMatchOverlayService。
+ * 不改动已有的 Shizuku 读取/报告流程；悬浮窗自己独立绑定只读 UserService。
+ */
+@Composable
+private fun OverlayCard(c: AppController) {
+    val ctx = LocalContext.current
+    var hasPermission by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    var launched by remember { mutableStateOf(false) }
+
+    val startOverlay = {
+        if (Settings.canDrawOverlays(ctx)) {
+            hasPermission = true
+            try {
+                ctx.startForegroundService(Intent(ctx, PreMatchOverlayService::class.java))
+                launched = true
+            } catch (_: Throwable) {
+            }
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        hasPermission = Settings.canDrawOverlays(ctx)
+        if (hasPermission && c.shizukuState == ShizukuState.READY) startOverlay()
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("③ 赛前悬浮窗（BP/加载阶段）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                "只读最新 log.txt，每 3 秒刷新一次；检测到新的对局开始（CombatGameStart）就在悬浮窗显示双方 10 人的基础信息与简单汇总。仅本机显示，不联网、不上传、不自动 BP。",
+                fontSize = 12.sp,
+            )
+            if (c.shizukuState != ShizukuState.READY) {
+                Text("请先完成上面的 Shizuku 授权。", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (hasPermission) {
+                            startOverlay()
+                        } else {
+                            launcher.launch(
+                                Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:${ctx.packageName}"),
+                                )
+                            )
+                        }
+                    },
+                    enabled = c.shizukuState == ShizukuState.READY,
+                ) {
+                    Text(if (hasPermission) "开启赛前悬浮窗" else "授予悬浮窗权限并开启")
+                }
+            }
+            if (launched) {
+                Text("悬浮窗已启动（可在通知栏或悬浮窗右上角「停止」）", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

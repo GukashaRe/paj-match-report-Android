@@ -36,6 +36,11 @@ class PajLogService : IPajLogService.Stub() {
         }.toTypedArray()
     }
 
+    override fun fileSize(path: String): Long {
+        val f = File(path)
+        return if (f.isFile) f.length() else -1L
+    }
+
     override fun readChunk(path: String, offset: Long, length: Int): ByteArray {
         val want = length.coerceIn(1, 512 * 1024)
         RandomAccessFile(path, "r").use { raf ->

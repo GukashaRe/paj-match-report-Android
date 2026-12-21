@@ -13,8 +13,20 @@
 
 玩家头像来自日志 `players_info[guid].icon`：字符串是自定义头像 URL（`http://moba.fp.ps.netease.com/...`），加载成功显示圆头像；数字是默认头像 id（没有 URL），或网络失败时显示昵称首字占位。
 
+### 赛前悬浮窗（v0.2.0 新增）
 
-## 功能（v0.1.1）
+![overlay](docs/screenshots/overlay.png)
+
+首页「③ 赛前悬浮窗（BP/加载阶段）」→ 授予「显示在其他应用上层」权限 → 开启。
+
+- 前台服务常驻悬浮窗，**每 3 秒**通过 Shizuku 只读**增量**读取最新 `log.txt`（只读新增字节，按 0x0A 切行，UTF-8 解码不跨块）
+- 检测到新的 `Recieve CombatGameStart`（进入加载阶段）就刷新：双方 10 人的 **阵营**（我方/敌方）、**昵称**、**类型**（真人/人机）、**段位、段位分、匹配分、隐藏分、修正分**、**组队标记**（双排/三排/四排/五排）、**实验分组**（S/L/H/P）、**位置/补位字段**（倾向 / 主 / 用 / 推荐 / 补位，按日志原始数值显示）
+- 简单汇总：我方平均隐藏分 / 敌方平均隐藏分、我方平均匹配分 / 敌方平均匹配分、我 vs 队均隐藏分差（队均不含我）、是否全队最低分
+- 悬浮窗可拖动（按住标题）、可收起/展开、右上角「停止」；通知栏也有停止按钮
+- 仅本机显示：不联网、不上传、不公屏播报、不自动 BP；不修改任何已有报告/统计逻辑
+
+
+## 功能（v0.2.0）
 
 - Shizuku 状态检测 / 权限申请 / 一键打开 Shizuku 管理器
 - 通过 Shizuku **UserService**（运行在 uid=2000 的 shell 进程）列出候选游戏日志目录、
@@ -31,6 +43,7 @@
 - 汇总：局数/胜负/胜率、真人局/人机局、KCP 合计、最差网络局、平均隐藏分/匹配分、平均时长、每日汇总
 - 多文件：按 `map_guid` 去重、按日期/时刻排序、重编号
 - 本地状态：选择变化即时反映；返回后保留报告；解析进度条
+- **赛前悬浮窗**：前台服务 + `TYPE_APPLICATION_OVERLAY`，每 3 秒增量轮询 log.txt 的 CombatGameStart，显示双方 10 人基础信息与简单汇总（只读本机日志，不联网）
 
 尚未移植到 UI 的桌面版报告：S 组 vs 非 S 组 z 检验、隐藏分冻结、趋势 sparkline、玩家相遇、实验分组分布等（解析层字段已就绪，见 `parse/Stats.kt` 的扩展点）。
 
@@ -67,10 +80,12 @@ app/src/main/java/com/gukashare/pajlog/
 ├── MainActivity.kt                  入口（ComponentActivity + setContent）
 ├── shell/PajLogService.kt           Shizuku UserService：运行在 shell 进程，只读 listDir / readChunk
 ├── data/AppController.kt            Compose 状态机：Shizuku 权限/绑定/读文件/解析进度/报告
+├── overlay/PreMatchOverlayService.kt  赛前悬浮窗：前台服务、悬浮窗 View、3 秒增量轮询、独立 Shizuku 绑定
 ├── parse/
 │   ├── PV.kt                        Python 字面量解析（pyval.rs 移植）
 │   ├── Models.kt                    Player / Match / Conn / NetStat / FpsStat
-│   ├── LogScanner.kt                逐行事件识别 + 按窗口归属（scan.rs 移植）
+│   ├── PreMatch.kt                  赛前快照数据类（10 人基础信息 + 简单汇总）
+│   ├── LogScanner.kt                逐行事件识别 + 按窗口归属（scan.rs 移植）+ scanPreMatch（新增）
 │   ├── Stats.kt                     合并去重、总览、每日汇总、个人定位
 │   └── Format.kt                    时间/数字格式化与均值
 └── ui/App.kt                        Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock
@@ -108,5 +123,8 @@ app/src/test/java/.../LogScannerTest.kt
 - 很多 OEM 的 `Android/data` 读取行为有差异；首次使用先确认日志目录可列出。
 - 未做 SAF 导入兜底；未做缓存/增量解析；解析在内存中完成（单文件几 MB 无压力）。
 - 头像加载需要联网（仅 `moba.fp.ps.netease.com` 的 http 图片，`network_security_config` 只对该域名放行明文）；离线或加载失败时自动退回昵称首字。数字 `icon`（默认头像 id）没有对应 URL，也显示首字。
+- 赛前悬浮窗需要「显示在其他应用上层」权限（`SYSTEM_ALERT_WINDOW`）与正在运行的 Shizuku；是前台服务（通知栏常驻，可停止）。应用进程被系统杀死后悬浮窗随即结束。
+- 悬浮窗只监听当前最新日志文件（优先 `log.txt`，否则最新修改的 `log*.txt`）的新增内容；检测到日志被轮转/截断会从头重读。它只在日志出现 `CombatGameStart` 后才显示完整信息（`MatchSuccess` 阶段还没有分数数据）。
+- 位置/补位字段（`tendency` / `tendency_main` / `tendency_used` / `recommend_positions` / `is_fill_in`）只显示原始数值，不解释位掩码含义。
 - 日志格式若变化，解析会漏字段而不是崩溃（缺省显示 `—`）。
 - 依赖镜像若全部不可达，会自动回退官方仓库（`settings.gradle.kts`）。
