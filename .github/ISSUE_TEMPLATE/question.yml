@@ -1,0 +1,50 @@
+name: "❓ 使用问题"
+description: "安装、Shizuku 启动、权限、日志目录或功能用法的问题"
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前建议先阅读 [README 使用说明](https://github.com/GukashaRe/paj-match-report-Android#使用)、[权限说明与隐私](https://github.com/GukashaRe/paj-match-report-Android#权限说明与隐私) 和 [已知限制与 FAQ](https://github.com/GukashaRe/paj-match-report-Android#已知限制与-faq)。
+
+        > ⚠️ 请不要贴出包含其他玩家昵称 / GUID / IP 的完整原始日志。
+  - type: checkboxes
+    id: prechecks
+    attributes:
+      label: "提交前确认"
+      options:
+        - label: "我已搜索过现有 Issues 和 README/FAQ，没有找到答案"
+          required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: "你的问题"
+      description: "具体想了解什么？遇到了什么现象？"
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: "已经尝试过什么"
+      description: "例如：重启 Shizuku、点刷新、换渠道、填自定义目录等，结果如何"
+  - type: input
+    id: app_version
+    attributes:
+      label: "App 版本（可选）"
+      placeholder: "0.10.0"
+  - type: input
+    id: device
+    attributes:
+      label: "手机型号 / 系统（可选）"
+      placeholder: "机型 + 系统版本"
+  - type: input
+    id: shizuku
+    attributes:
+      label: "Shizuku 版本与状态（可选）"
+      placeholder: "版本 / 是否运行 / 是否授权 / 是否 root"
+  - type: textarea
+    id: extra
+    attributes:
+      label: "截图 / 其他补充（可选）"
+      description: "截图请先脱敏"

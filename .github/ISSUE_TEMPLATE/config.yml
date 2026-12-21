@@ -1,0 +1,15 @@
+blank_issues_enabled: false
+
+contact_links:
+  - name: "📖 使用说明与已知限制（README）"
+    url: "https://github.com/GukashaRe/paj-match-report-Android/blob/main/README.md#已知限制与-faq"
+    about: "安装、Shizuku 启动、权限、已知限制和常见问题先看这里"
+  - name: "🤝 贡献者指南（CONTRIBUTING）"
+    url: "https://github.com/GukashaRe/paj-match-report-Android/blob/main/CONTRIBUTING.md"
+    about: "提交 PR、开发环境、测试、数据更新与发布流程"
+  - name: "📜 免责声明"
+    url: "https://github.com/GukashaRe/paj-match-report-Android/blob/main/DISCLAIMER.md"
+    about: "使用前请阅读：非官方工具、只读本机日志、风险与合规责任"
+  - name: "🔧 Shizuku 官方文档"
+    url: "https://shizuku.rikka.app/"
+    about: "Shizuku 的下载、安装与启动教程"

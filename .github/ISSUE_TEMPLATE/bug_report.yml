@@ -1,0 +1,107 @@
+name: "🐞 Bug 反馈"
+description: "报告可复现的问题（解析、界面、悬浮窗、图片/榜单加载、安装/构建等）"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先看 [README 的已知限制与 FAQ](https://github.com/GukashaRe/paj-match-report-Android/blob/main/README.md#已知限制与-faq)。
+
+        > ⚠️ **不要上传完整原始日志**：日志可能包含其他玩家的昵称 / GUID / IP 等信息。需要提供时请只粘贴与问题相关的 10–30 行，并先脱敏。
+        > 本项目是**只读本机日志**的复盘工具，不接受外挂 / 注入 / 自动操作 / 绕过检测 / 公屏播报类需求。
+  - type: checkboxes
+    id: prechecks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: "我已搜索过现有 Issues，没有找到相同问题"
+          required: true
+        - label: "我已阅读 README 和免责声明，确认这是只读本机日志的工具，不是外挂/自动化需求"
+          required: true
+        - label: "我提供的日志/截图已脱敏，不含其他玩家隐私或账号凭据"
+          required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: "App 版本"
+      description: "版本号或 APK 文件名，例如 0.10.0"
+      placeholder: "0.10.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: "手机型号 / 系统"
+      description: "例如 小米 15 / HyperOS 3 / Android 16"
+      placeholder: "机型 + 系统版本"
+    validations:
+      required: true
+  - type: input
+    id: shizuku
+    attributes:
+      label: "Shizuku 版本与状态"
+      description: "Shizuku 版本；是否已启动、是否授权、只读服务是否显示已连接"
+      placeholder: "例如 Shizuku v13.6.0 · 已授权 · 只读服务已连接"
+  - type: dropdown
+    id: channel
+    attributes:
+      label: "游戏渠道 / 包名"
+      description: "若同时装了多个渠道，请都列出，并注明你选中的是哪个"
+      options:
+        - "官服（com.netease.moba）"
+        - "华为（com.netease.moba.huawei）"
+        - "vivo"
+        - "OPPO"
+        - "小米"
+        - "B站（bilibili）"
+        - "九游（aligames）"
+        - "其他 / 不确定"
+        - "不适用（不涉及游戏安装）"
+  - type: dropdown
+    id: area
+    attributes:
+      label: "出问题的模块"
+      options:
+        - "Shizuku 授权 / 日志目录发现"
+        - "日志解析 / 报告 / 统计"
+        - "式神详情（文本 / 图片 / 灵咒 / 阴阳术 / 皮肤）"
+        - "赛前悬浮窗"
+        - "式神胜率榜"
+        - "安装 / 构建 / 发布"
+        - "其他"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: "问题描述"
+      description: "发生了什么？有没有报错提示或崩溃？"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤"
+      placeholder: |
+        1. 打开应用 → 授权 Shizuku
+        2. 选择日志 → 读取并分析
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "期望行为"
+      description: "你认为正常应该是什么结果？"
+  - type: textarea
+    id: logs
+    attributes:
+      label: "日志片段 / 报错（可选，务必脱敏）"
+      description: "只粘贴与问题相关的行；不要上传整个 log.txt，不要带 GUID / 昵称 / IP"
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: "截图 / 其他补充"
+      description: "截图可拖到这里；请遮挡其他玩家的昵称 / GUID / 头像等隐私信息"

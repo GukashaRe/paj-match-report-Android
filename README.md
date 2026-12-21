@@ -27,6 +27,7 @@
 - [已知限制与 FAQ](#已知限制与-faq)
 - [版本历史](#版本历史)
 - [相关项目](#相关项目)
+- [参与贡献](#参与贡献)
 - [免责声明与许可](#免责声明与许可)
 
 ## 这是什么
@@ -376,6 +377,15 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 - 桌面版命令行：[GukashaRe/paj-match-report](https://github.com/GukashaRe/paj-match-report)（Rust；更完整的群体统计/网络报告；Android 版可复用其解析口径）
 - [Shizuku](https://shizuku.rikka.app/)（RikkaApps）
+
+## 参与贡献
+
+欢迎 Issue、文档修正、数据更新与代码 PR！提交前请先阅读 [DISCLAIMER.md](DISCLAIMER.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+- **Issue**：[新建 Issue](https://github.com/GukashaRe/paj-match-report-Android/issues/new/choose) —— 提供「🐞 Bug 反馈 / ✨ 功能建议 / ❓ 使用问题」三种表单；请按表单提供版本、机型、Shizuku 状态、复现步骤，**不要上传未脱敏的完整日志**。
+- **Pull Request**：请使用 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)，说明变更内容、验证方式并完成检查清单。
+- **贡献者指南**：[CONTRIBUTING.md](CONTRIBUTING.md) —— 开发环境、构建与测试、代码结构、官方数据生成脚本与 `Hero names sync` 流程、AIDL/R8/联网隐私约定、维护者发布流程等。
+- 本项目只做只读本机日志复盘；**不接受**外挂、注入、自动操作 / BP、公屏播报、绕过检测或上传隐私数据的需求。
 
 ## 免责声明与许可
 
