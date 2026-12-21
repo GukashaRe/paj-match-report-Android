@@ -16,15 +16,21 @@ android {
         applicationId = "com.gukashare.pajlog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.4.1"
     }
 
     buildTypes {
         release {
-            // 个人自用，使用 debug 签名方便直接安装；不打正式发布签名
+            // 正式 release 构建：R8 代码压缩/优化 + 资源压缩，显著减小 APK 体积。
+            // 仍用 debug 签名，保证与旧版本同签名可覆盖安装（自用；上架商店请换自己的发布签名）。
             signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
