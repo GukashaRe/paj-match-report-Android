@@ -10,6 +10,8 @@ data class Player(
     var matchScore: Double? = null,
     var modelRankElo: Double? = null,
     var amendedScore: Double? = null,
+    /** 头像 URL：players_info.icon 为字符串时才有；数字是默认头像 id */
+    var iconUrl: String? = null,
     var groupGuid: String = "",
     // 实验分组
     var isSupai: Boolean? = null,

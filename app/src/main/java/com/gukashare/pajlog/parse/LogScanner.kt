@@ -78,6 +78,7 @@ private fun buildPlayers(v: PV, myGuid: String): Pair<List<List<String>>, List<P
                     matchScore = info?.numOr("match_score"),
                     modelRankElo = info?.numOr("model_rank_elo"),
                     amendedScore = info?.numOr("amended_score"),
+                    iconUrl = info?.get("icon")?.asStr()?.takeIf { it.startsWith("http") },
                     groupGuid = info?.strOr("group_guid", "") ?: "",
                     isSupai = five?.get("is_supai")?.asBool(),
                     fixedAiFaction = five?.get("fixed_ai_faction")?.asNum()?.toLong(),

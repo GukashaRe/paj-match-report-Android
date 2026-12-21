@@ -1,7 +1,7 @@
 # 平安京对局档案（Android · Kotlin + Jetpack Compose）
 
 用 **Shizuku** 以只读 shell 身份读取《决战！平安京》写在 `Android/data` 下的客户端对数日志，
-在手机上离线解析并展示对局档案。纯 Kotlin + Jetpack Compose，不注入、不修改游戏、不 root、无网络权限。
+在手机上离线解析并展示对局档案。纯 Kotlin + Jetpack Compose，不注入、不修改游戏、不 root、网络权限仅用于加载玩家头像图片。
 
 > 个人复盘工具，非官方；仅用于赛后查看自己设备上的日志。
 
@@ -9,9 +9,12 @@
 
 | 首页（Shizuku 状态 + 日志选择） | 报告（总览 + 对局列表） | 对局详情（展开） |
 |---|---|---|
-| ![home](docs/screenshots/home.png) | ![report](docs/screenshots/report.png) | ![detail](docs/screenshots/detail.png) |
+| ![home](docs/screenshots/home.png) | ![report](docs/screenshots/report.png) | ![detail](docs/screenshots/avatars.png) |
 
-## 功能（v0.1.0）
+玩家头像来自日志 `players_info[guid].icon`：字符串是自定义头像 URL（`http://moba.fp.ps.netease.com/...`），加载成功显示圆头像；数字是默认头像 id（没有 URL），或网络失败时显示昵称首字占位。
+
+
+## 功能（v0.1.1）
 
 - Shizuku 状态检测 / 权限申请 / 一键打开 Shizuku 管理器
 - 通过 Shizuku **UserService**（运行在 uid=2000 的 shell 进程）列出候选游戏日志目录、
@@ -21,6 +24,7 @@
 - 纯 Kotlin 日志解析（桌面版 `paj-match-report` 的 `logparse` / `pyval` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
+  - **玩家头像**：`players_info.icon` 为 URL 时加载并显示（圆形，8MB 内存 LRU 缓存 + 失败负数缓存）；数字 icon 用昵称首字占位
   - 网络：KCP 卡顿次数/累计/最长、RTT 均值/峰值、建链、重连、断连原因
   - 体验：加载 FPS（avg/med/jank/freeze/最差单帧）、热状态、信号/快捷语、投降轮次与最高票、打字发言
   - 匹配：等待时间、取消次数、匹配成功与 `map_guid` 的关联
@@ -70,6 +74,7 @@ app/src/main/java/com/gukashare/pajlog/
 │   ├── Stats.kt                     合并去重、总览、每日汇总、个人定位
 │   └── Format.kt                    时间/数字格式化与均值
 └── ui/App.kt                        Compose 界面：HomeScreen / ReportScreen / MatchCard / TeamBlock
+├── ui/Avatars.kt                    零依赖头像加载：HttpURLConnection + BitmapFactory + LRU 缓存
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
 app/src/test/java/.../LogScannerTest.kt
 ```
@@ -102,5 +107,6 @@ app/src/test/java/.../LogScannerTest.kt
 - 需要 Shizuku 在运行（重启后要重新启动；HarmonyOS NEXT 无 ADB 不可用）。
 - 很多 OEM 的 `Android/data` 读取行为有差异；首次使用先确认日志目录可列出。
 - 未做 SAF 导入兜底；未做缓存/增量解析；解析在内存中完成（单文件几 MB 无压力）。
+- 头像加载需要联网（仅 `moba.fp.ps.netease.com` 的 http 图片，`network_security_config` 只对该域名放行明文）；离线或加载失败时自动退回昵称首字。数字 `icon`（默认头像 id）没有对应 URL，也显示首字。
 - 日志格式若变化，解析会漏字段而不是崩溃（缺省显示 `—`）。
 - 依赖镜像若全部不可达，会自动回退官方仓库（`settings.gradle.kts`）。

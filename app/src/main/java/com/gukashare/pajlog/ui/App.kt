@@ -296,9 +296,9 @@ private fun ErrorCard(text: String, onDismiss: () -> Unit) {
 @Composable
 private fun PrivacyNote() {
     Text(
-        "隐私：所有解析都在本机完成，应用没有申请网络权限，日志不会上传。\n" +
-            "Shizuku 仅用于以 shell 身份读取日志文件的 Android/data 目录。\n" +
-            "本工具只用于赛后个人复盘，非官方工具。",
+        "隐私：日志与解析统计只在本机处理，不会上传。\n" +
+            "网络仅用于加载游戏官方 CDN 上的玩家头像（http://moba.fp.ps.netease.com）。\n" +
+            "Shizuku 仅用于以 shell 身份读取日志文件的 Android/data 目录；本工具只用于赛后个人复盘，非官方工具。",
         fontSize = 11.sp,
         color = MaterialTheme.colorScheme.outline,
     )
@@ -482,6 +482,8 @@ private fun TeamBlock(title: String, players: List<Player>, myGuid: String) {
         players.forEach { p ->
             val mine = p.guid == myGuid
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PlayerAvatar(p.iconUrl, p.name, 38.dp)
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         (if (mine) "▶ " else "") + p.name + if (p.isRobot) "（人机）" else "",

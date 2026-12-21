@@ -56,6 +56,10 @@ class LogScannerTest {
         assertEquals("15:07", com.gukashare.pajlog.parse.fmtDur(m1.durationSecs!!))
         assertTrue("第 1 局应有双方玩家", m1.allies.isNotEmpty() && m1.enemies.isNotEmpty())
         assertTrue("有玩家的隐藏分", m1.allies.any { it.elo() != null })
+        val avatarUrls = (m1.allies + m1.enemies).mapNotNull { it.iconUrl }
+        assertEquals("第 1 局应有 3 个自定义头像 URL", 3, avatarUrls.size)
+        assertTrue("头像 URL 应来自游戏官方 CDN", avatarUrls.all { it.startsWith("http://moba.fp.ps.netease.com/") })
+        assertTrue("人机用数字 icon 时没有 URL", (m1.enemies.filter { it.iconUrl == null }).isNotEmpty())
 
         val m2 = scan.matches[1]
         assertEquals(false, m2.win)
