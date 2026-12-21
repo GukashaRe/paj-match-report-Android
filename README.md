@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.5.0-informational)]()
+[![Version](https://img.shields.io/badge/version-0.5.1-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -38,7 +38,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.5.0**（versionCode 8）
+- 当前版本：**0.5.1**（versionCode 9）
 
 ## 功能
 
@@ -173,14 +173,48 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - **release 正式构建**：开启 R8 代码压缩/优化（`isMinifyEnabled = true`）+ 资源压缩（`isShrinkResources = true`），
   规则在 `app/proguard-rules.pro`（保留 Shizuku UserService、AIDL Stub 与 Shizuku API 类名，避免反射实例化被裁）。
   R8 后 APK 从约 **8.9 MB → 1.28 MB**（约 −86%）。
-- release 仍用 debug 签名（`signingConfig = debug`），保证与旧版本同签名可直接覆盖安装（个人自用）。**如需上架或正式对外分发**，请换成自己的发布签名：
-  ```kotlin
-  android {
-      signingConfigs { create("release") { storeFile = file("xxx.jks"); storePassword = ...; keyAlias = ...; keyPassword = ... } }
-      buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
-  }
-  ```
+- 本地构建默认仍用 debug 签名（`signingConfig = debug`），与旧版本同签名可直接覆盖安装（个人自用）。
+- 也支持用环境变量提供稳定签名（本地可选 / CI secrets 自动使用）：`ANDROID_KEYSTORE_FILE`（keystore 文件路径）、
+  `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；未设置时自动回退 debug 签名。
+  正式对外分发请使用自己的发布签名。
 - 如需可复现的 GitHub Actions 发布流水线，可仿照桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的 `.github/workflows/`。
+
+## 自动发布（GitHub Actions + gh CLI）
+
+工作流：`.github/workflows/release.yml` —— **只在「发布 Release」时运行**（`on: release: types: [published]`），
+平时 push 不会触发，也**不依赖本机打包/上传**。
+
+流程（ubuntu-latest）：
+
+1. 检出该 Release 对应的 tag；校验 `tag`（`vX.Y.Z`）与 `app/build.gradle.kts` 的 `versionName` 一致（不一致直接失败）
+2. `actions/setup-java@v4`（JDK 21 / temurin）+ `android-actions/setup-android@v3`，安装 SDK Platform 37.1、build-tools 36
+3. `./gradlew :app:testDebugUnitTest`（5 个单测；没有真实日志 fixture 时相应测试自动 skip）
+4. `./gradlew :app:assembleRelease`（R8 + 资源压缩）
+5. 生成 `paj-log-android-<version>.apk` 与 `SHA256SUMS.txt`，上传为 workflow artifact 备份
+6. **用 `gh release upload "$TAG" … --clobber`** 把 APK 与校验和附到触发本次运行的 GitHub Release（`permissions: contents: write`）
+
+### 发版步骤（无需本地上传）
+
+1. 改 `app/build.gradle.kts` 的 `versionName` / `versionCode` 并提交推送到 `main`
+2. 在 GitHub 网页 **Releases → Draft a new release**，新建 tag `vX.Y.Z`（与 `versionName` 相同），点 **Publish release**
+   - 或 `gh release create vX.Y.Z --title "vX.Y.Z" --notes "..."`
+3. 发布后 Actions 自动构建并在几分钟内把 `paj-log-android-vX.Y.Z.apk`、`SHA256SUMS.txt` 上传到该 Release
+
+### 可选的稳定签名 secrets
+
+不配置 secrets 时，CI 每次用新生成的 debug keystore 签名（每次发布签名都不同 → 不能覆盖安装旧版）。
+要固定签名，在仓库 **Settings → Secrets and variables → Actions** 添加：
+
+| Secret | 内容 |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | 签名 keystore 文件的 Base64（例：PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore"))`） |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码（debug keystore 默认 `android`） |
+| `ANDROID_KEY_ALIAS` | 别名（debug keystore 默认 `androiddebugkey`） |
+| `ANDROID_KEY_PASSWORD` | key 密码（debug keystore 默认 `android`） |
+
+配置后工作流会把 secret 解码到 runner 临时文件并通过 `ANDROID_KEYSTORE_FILE` 交给 Gradle，release 使用该签名；
+没有该 secret 时回退 debug 签名。**如果你想让 CI 包继续覆盖本地安装的旧版**，把本地 `%USERPROFILE%\.android\debug.keystore`
+按上面方法做成 secrets 即可保持同签名。
 
 ## 测试
 
@@ -255,6 +289,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.5.1 | 新增 GitHub Actions 自动发布工作流（仅 Release published 触发，gh CLI 上传 APK/校验和）；可选 secrets 稳定签名；`versionName` 与 tag 一致性校验 |
 | 0.5.0 | 式神 ID → 中文名称离线映射（142 位，数据来源 `https://comp-sync.webapp.163.com/g78_hero/free_convey`，抓取 2026-12-21）；英雄与 Ban 列表显示中文名，未知 ID 回退原数字 |
 | 0.4.1 | **R8 正式 release 构建**（体积 8.9 MB → 1.28 MB）；补齐 README、DISCLAIMER、LICENSE；发布到 GitHub |
 | 0.4.0 | 读取本机应用列表（应用名+包名）识别平安京渠道；Shizuku 递归查找日志目录（`findLogDirs`）适配不同机型/渠道 |

@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// 可选：GitHub Actions 用 secret 提供 release 签名（base64 -> 解码到文件后设置 ANDROID_KEYSTORE_FILE）。
+// 本地/没有 secret 时返回 null，release 回退到 debug 签名（自用）。
+val releaseKeystorePath: String? = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.gukashare.pajlog"
     // Compose 1.13（BOM 2026.12）要求 API 37.1；AGP 9 的新 DSL 用它指定 minor API level
@@ -16,15 +20,26 @@ android {
         applicationId = "com.gukashare.pajlog"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 9
+        versionName = "0.5.1"
+    }
+
+    signingConfigs {
+        if (releaseKeystorePath != null) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+            }
+        }
     }
 
     buildTypes {
         release {
             // 正式 release 构建：R8 代码压缩/优化 + 资源压缩，显著减小 APK 体积。
-            // 仍用 debug 签名，保证与旧版本同签名可覆盖安装（自用；上架商店请换自己的发布签名）。
-            signingConfig = signingConfigs.getByName("debug")
+            // 有 ANDROID_KEYSTORE_FILE（CI secrets）时用 release 签名；否则回退 debug 签名（与旧版可覆盖安装，自用）。
+            signingConfig = if (releaseKeystorePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
