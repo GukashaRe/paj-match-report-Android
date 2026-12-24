@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 设置里的应用内更新：下载新 APK 后交给系统安装器；应用不会静默安装，必须由用户确认 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- 仅在本机读取应用列表（应用名/包名），用来识别不同渠道的平安京安装并定位其日志目录；
          只读、不联网、不上传。 -->
     <uses-permission

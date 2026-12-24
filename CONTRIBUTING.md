@@ -44,7 +44,7 @@
 | Build-Tools | 36+（当前构建用 36.0.0） |
 | Gradle | 9.9.4（Wrapper 自带；下载走腾讯云镜像） |
 | AGP / Kotlin | 9.5.3 / 2.5.0 |
-| 测试 | JUnit 4（`LogScannerTest` + `SharePrivacyTest`，JVM 单测，共 6 个） |
+| 测试 | JUnit 4（`LogScannerTest` + `SharePrivacyTest` + `HeroRankStrengthTest` + `VersionCompareTest`，JVM 单测，共 10 个） |
 
 Windows 示例：
 
@@ -72,6 +72,10 @@ release 默认用 debug 签名方便本地安装自测；**不要提交自己的
 4. `gameCandidateMatching`：渠道包匹配
 5. `heroIdToNameMapping`：142 位式神 ID→名称映射
 6. `SharePrivacyTest.maskNameKeepsSelfAndMasksOthers`：分享图昵称脱敏（自己完整；其他人仅保留首字符 + ＊；空名/单字符/代理对）
+7. `HeroRankStrengthTest.laneWeightsAreNormalizedAndLaneSpecific`：分路权重归一化、辅助击杀权重为 0、未知分路默认权重
+8. `HeroRankStrengthTest.weightedScoreUsesLaneWeightsAndPercentiles`：分路加权百分位分数计算
+9. `HeroRankStrengthTest.nameFuzzySearchSupportsSubstringIdAndSubsequence`：名称模糊搜索（子串 / 去空白 / 顺序子序列 / ID）
+10. `VersionCompareTest.comparesSemverTagsAndCurrentVersion`：更新版本比较
 
 `realLogParityWithDesktopCli` 的真实日志寻找顺序：环境变量 `PAJ_TEST_LOG` → `../../2026年12月5日00点19分.txt`（相对于模块）→ 绝对路径；不存在时 `Assume` 跳过。
 **不要为了测试把真实原始日志提交到仓库**；本地可通过 `PAJ_TEST_LOG` 指到你自己的日志。
@@ -146,6 +150,7 @@ app/src/main/java/com/gukashare/pajlog/
   - 优先 HTTPS；只有确需明文 http 时才在 `res/xml/network_security_config.xml` 为具体域名放行，并在 PR 说明原因；
   - 复用 `data/NetworkClient.kt` 的 OkHttpClient（或说明为何需要单独配置），做好超时、出错兜底与离线回退。
 - 不要打印/提交 token、keystore 密码、完整原始日志或含他人隐私的截图。
+- **应用内更新/主题/缓存等设置**：设置持久化在 `pajlog_settings` SharedPreferences；更新只允许访问 GitHub Releases 或设置里的 gh-proxy；不得加入静默安装或绕过系统安装确认；新增网络用途必须同步 README / DISCLAIMER / QA 的隐私说明。
 - **分享图隐私边界**：分享图只允许展示敌我阵容等有限信息；其他玩家昵称必须走 `share/SharePrivacy.maskName()` 脱敏（自己完整），不得加入服务器名 / cid / subid / IP / nat / 对局 ID / 网络 KCP/RTT/FPS / 聊天 / ban / 其他玩家头像 / GUID 等数据。修改分享图内容时必须同步 README / DISCLAIMER 并保留 `SharePrivacyTest`。
 - `QUERY_ALL_PACKAGES` 仅用于本机识别平安京渠道（不上传）；不要扩大用途。
 
@@ -160,13 +165,14 @@ app/src/main/java/com/gukashare/pajlog/
 
 ### 提交/合并前检查
 
-- [ ] `.\gradlew.bat :app:testDebugUnitTest` 通过（6 个）
+- [ ] `.\gradlew.bat :app:testDebugUnitTest` 通过（10 个）
 - [ ] `.\gradlew.bat :app:assembleRelease` 通过
 - [ ] 设备/模拟器手动验证（写明 Android 版本/机型）
 - [ ] 没有提交 keystore、密码、token、原始隐私日志、无关文件
 - [ ] 涉及数据资产时已用脚本重新生成（没有手改）
 - [ ] 涉及权限/联网/域名时文档已同步
 - [ ] 涉及分享图时：只含敌我阵容，其他玩家昵称已按 `SharePrivacy` 脱敏，不含服务器/网络/聊天数据
+- [ ] 若涉及更新：只访问 GitHub Releases / gh-proxy，不静默安装；若涉及设置：说明是否写入 SharedPreferences；若涉及主题：浅色/深色与动态取色可用
 - [ ] PR 描述清楚、变更聚焦
 
 ### AI 辅助贡献

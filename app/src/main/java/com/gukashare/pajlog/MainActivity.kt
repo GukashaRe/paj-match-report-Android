@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.gukashare.pajlog.data.AppController
+import com.gukashare.pajlog.data.AppSettingsStore
+import com.gukashare.pajlog.data.UpdateCenter
 import com.gukashare.pajlog.ui.App
 import com.gukashare.pajlog.ui.PajLogTheme
 
@@ -14,6 +16,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppSettingsStore.init(application)
+        UpdateCenter.init(application)
         controller = AppController(application)
         setContent {
             PajLogTheme {

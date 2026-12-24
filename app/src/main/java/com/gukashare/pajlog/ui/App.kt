@@ -7,8 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +26,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,6 +54,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,9 +65,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +86,7 @@ import com.gukashare.pajlog.data.GameApps
 import com.gukashare.pajlog.data.LogFileInfo
 import com.gukashare.pajlog.data.ReportData
 import com.gukashare.pajlog.data.ShizukuState
+import com.gukashare.pajlog.data.UpdateCenter
 import com.gukashare.pajlog.overlay.PreMatchOverlayService
 import com.gukashare.pajlog.parse.DayStat
 import com.gukashare.pajlog.parse.HeroNames
@@ -82,57 +103,32 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// ───────────────────────────── 主题 ─────────────────────────────
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF1F5C52),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD5EBE4),
-    onPrimaryContainer = Color(0xFF0B2E27),
-    secondary = Color(0xFF8A5B12),
-    secondaryContainer = Color(0xFFFFE8C2),
-    onSecondaryContainer = Color(0xFF3B2500),
-    background = Color(0xFFF7F8F6),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE9EFEB),
-    outline = Color(0xFF8B9A93),
-    error = Color(0xFFB3261E),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF93D4C5),
-    onPrimary = Color(0xFF00382F),
-    primaryContainer = Color(0xFF1D4F45),
-    onPrimaryContainer = Color(0xFFC0EDE2),
-    secondary = Color(0xFFF2BE6A),
-    secondaryContainer = Color(0xFF5B4218),
-    onSecondaryContainer = Color(0xFFFFE5BD),
-    background = Color(0xFF111513),
-    surface = Color(0xFF171D1A),
-    surfaceVariant = Color(0xFF232C27),
-)
-
-@Composable
-fun PajLogTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    MaterialTheme(colorScheme = if (dark) DarkColors else LightColors, content = content)
-}
-
 // ───────────────────────────── 根 ─────────────────────────────
 
 @Composable
 fun App(c: AppController) {
     var showHeroRank by remember { mutableStateOf(false) }
-    if (showHeroRank) {
-        HeroRankScreen(onBack = { showHeroRank = false })
-        return
-    }
-    val rep = c.report
-    if (rep != null) {
-        BackHandler { c.closeReport() }
-        ReportScreen(rep, onBack = { c.closeReport() })
-    } else {
-        HomeScreen(c, onOpenHeroRank = { showHeroRank = true })
+    var showSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { UpdateCenter.checkOnStart() }
+    Box(Modifier.fillMaxSize()) {
+        when {
+            showSettings -> SettingsScreen(onBack = { showSettings = false })
+            showHeroRank -> HeroRankScreen(onBack = { showHeroRank = false })
+            else -> {
+                val rep = c.report
+                if (rep != null) {
+                    BackHandler { c.closeReport() }
+                    ReportScreen(rep, onBack = { c.closeReport() })
+                } else {
+                    HomeScreen(
+                        c,
+                        onOpenHeroRank = { showHeroRank = true },
+                        onOpenSettings = { showSettings = true },
+                    )
+                }
+            }
+        }
+        UpdateDialog()
     }
 }
 
@@ -140,12 +136,17 @@ fun App(c: AppController) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(c: AppController, onOpenHeroRank: () -> Unit) {
+fun HomeScreen(c: AppController, onOpenHeroRank: () -> Unit, onOpenSettings: () -> Unit) {
     var customDir by remember { mutableStateOf("") }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("平安京对局档案", fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "设置")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         }
@@ -172,6 +173,12 @@ fun HomeScreen(c: AppController, onOpenHeroRank: () -> Unit) {
                     enabled = c.serviceReady && !c.parsing && c.selected.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
+                    if (c.parsing) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Analytics, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Text(if (c.parsing) "正在分析…" else "读取并分析（${c.selected.size} 个文件）", fontWeight = FontWeight.Bold)
                 }
                 if (c.parsing) {
@@ -188,7 +195,11 @@ fun HomeScreen(c: AppController, onOpenHeroRank: () -> Unit) {
 private fun ShizukuCard(c: AppController) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("① Shizuku 只读读取", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("① Shizuku 只读读取", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
             when (c.shizukuState) {
                 ShizukuState.NOT_RUNNING -> {
                     Text(
@@ -197,28 +208,52 @@ private fun ShizukuCard(c: AppController) {
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (c.shizukuInstalled) {
-                            Button(onClick = { c.openShizuku() }) { Text("打开 Shizuku") }
+                            Button(onClick = { c.openShizuku() }) {
+                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("打开 Shizuku")
+                            }
                         } else {
                             Text("未安装 Shizuku 管理器", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
                         }
-                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                        OutlinedButton(onClick = { c.refreshStatus() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("刷新状态")
+                        }
                     }
                 }
 
                 ShizukuState.NEED_PERMISSION -> {
                     Text("Shizuku 正在运行，本应用还没有获得 API 权限。", fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { c.requestPermission() }) { Text("授予 Shizuku 权限") }
-                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                        Button(onClick = { c.requestPermission() }) {
+                            Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("授予 Shizuku 权限")
+                        }
+                        OutlinedButton(onClick = { c.refreshStatus() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("刷新状态")
+                        }
                     }
                 }
 
                 ShizukuState.READY -> {
                     Text("已授权 · " + if (c.serviceReady) "只读读取服务已连接" else "正在连接读取服务…", fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { c.refreshStatus() }) { Text("刷新状态") }
+                        OutlinedButton(onClick = { c.refreshStatus() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("刷新状态")
+                        }
                         if (c.shizukuInstalled) {
-                            TextButton(onClick = { c.openShizuku() }) { Text("打开 Shizuku") }
+                            TextButton(onClick = { c.openShizuku() }) {
+                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("打开 Shizuku")
+                            }
                         }
                     }
                 }
@@ -238,13 +273,23 @@ private fun FilesCard(c: AppController) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
                 Text("② 日志文件", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.width(8.dp))
                 if (c.scanning) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.weight(1f))
                 if (c.files.isNotEmpty()) {
-                    TextButton(onClick = { c.selectAll() }) { Text("全选") }
-                    TextButton(onClick = { c.clearSelection() }) { Text("全不选") }
+                    TextButton(onClick = { c.selectAll() }) {
+                        Icon(Icons.Default.CheckBox, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("全选")
+                    }
+                    TextButton(onClick = { c.clearSelection() }) {
+                        Icon(Icons.Default.CheckBoxOutlineBlank, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("全不选")
+                    }
                 }
             }
             if (c.gameApps.isNotEmpty()) {
@@ -330,6 +375,8 @@ private fun FileRow(f: LogFileInfo, checked: Boolean, channel: String? = null, o
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Icon(Icons.Default.Description, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(f.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(
@@ -353,13 +400,18 @@ private fun CustomDirRow(value: String, onChange: (String) -> Unit, onScan: () -
             onValueChange = onChange,
             label = { Text("自定义日志目录（可选）") },
             placeholder = { Text("/storage/emulated/0/Android/data/…/files/Netease/moba") },
+            leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onScan() }),
         )
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onScan, enabled = value.isNotBlank()) { Text("扫描此目录") }
+            TextButton(onClick = onScan, enabled = value.isNotBlank()) {
+                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("扫描此目录")
+            }
         }
     }
 }
@@ -371,9 +423,17 @@ private fun ErrorCard(text: String, onDismiss: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(text, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(top = 2.dp).size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(text, color = MaterialTheme.colorScheme.onErrorContainer, fontSize = 13.sp)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("知道了") }
+                TextButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("知道了")
+                }
             }
         }
     }
@@ -406,7 +466,11 @@ private fun OverlayCard(c: AppController) {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("③ 赛前悬浮窗（BP/加载阶段）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.PictureInPictureAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("③ 赛前悬浮窗（BP/加载阶段）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
             Text(
                 "只读最新 log.txt，每 3 秒刷新一次；检测到新的对局开始（CombatGameStart）就在悬浮窗显示双方 10 人的基础信息与简单汇总。仅本机显示，不联网、不上传、不自动 BP。",
                 fontSize = 12.sp,
@@ -430,6 +494,8 @@ private fun OverlayCard(c: AppController) {
                     },
                     enabled = c.shizukuState == ShizukuState.READY,
                 ) {
+                    Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(if (hasPermission) "开启赛前悬浮窗" else "授予悬浮窗权限并开启")
                 }
             }
@@ -444,7 +510,7 @@ private fun OverlayCard(c: AppController) {
 private fun PrivacyNote() {
     Text(
         "隐私：日志与解析统计只在本机处理，不会上传。\n" +
-            "网络仅访问官方公开资源：图片 CDN（玩家头像、式神/皮肤/灵咒）与官方胜率榜 API（comp-sync.webapp.163.com）。\n" +
+            "网络用途：官方公开图片 CDN 与胜率榜 API；如开启更新检查，会访问 GitHub Releases（可切换 gh-proxy，也可在设置关闭）。\n" +
             "分享图在本机生成，只含敌我阵容（其他玩家昵称已部分脱敏）；由你通过系统分享面板发送给所选 App。\n" +
             "Shizuku 仅用于以 shell 身份读取日志文件的 Android/data 目录；本工具只用于赛后个人复盘，非官方工具。",
         fontSize = 11.sp,
@@ -461,7 +527,11 @@ fun ReportScreen(report: ReportData, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("对局报告", fontWeight = FontWeight.Bold) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("‹ 返回") } },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         }
@@ -624,7 +694,15 @@ private fun MatchCard(m: Match, myGuid: String) {
             )
             Text("信号 ${m.signals ?: "—"} · 打字 ${if (m.typeMsgs > 0) "${m.typeMsgs} 条/${m.typeChars} 字" else "—"} · 投降 ${m.surrenderRounds} 轮", fontSize = 12.sp, color = MaterialTheme.colorScheme.outline)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (expanded) "收起 ▴" else "展开详情 ▾", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(if (expanded) "收起" else "展开详情", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
                 Spacer(Modifier.weight(1f))
                 ShareMatchButton(m, myGuid)
             }

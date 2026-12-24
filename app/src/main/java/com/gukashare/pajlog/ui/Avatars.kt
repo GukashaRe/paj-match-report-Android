@@ -52,6 +52,12 @@ object AvatarCache {
     fun peek(url: String): Bitmap? = cache.get(url)
     fun hasFailed(url: String): Boolean = synchronized(failed) { failed.contains(url) }
 
+    /** 清理设置中的「清理缓存」：清空图片内存 LRU 与失败缓存（下次显示会重新请求）。 */
+    fun clearMemory() {
+        cache.evictAll()
+        synchronized(failed) { failed.clear() }
+    }
+
     suspend fun load(url: String): Bitmap? = withContext(Dispatchers.IO) {
         cache.get(url)?.let { return@withContext it }
         if (hasFailed(url)) return@withContext null

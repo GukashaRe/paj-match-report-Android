@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -392,7 +395,11 @@ private fun MantraPreviewDialog(mantra: HeroMantraDetail, dark: Boolean, onDismi
                 } else {
                     Text("官方暂未提供该灵咒的预览图", fontSize = 10.sp, color = MaterialTheme.colorScheme.outline)
                 }
-                TextButton(onClick = onDismiss) { Text("关闭") }
+                TextButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("关闭")
+            }
             }
         }
     }
@@ -425,7 +432,11 @@ private fun SkinPreviewDialog(skin: HeroSkinDetail, onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                TextButton(onClick = onDismiss) { Text("关闭") }
+                TextButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("关闭")
+            }
             }
         }
     }
@@ -440,7 +451,11 @@ private fun DialogHeader(title: String, subtitle: String?, onDismiss: () -> Unit
                 Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
             }
         }
-        TextButton(onClick = onDismiss) { Text("关闭") }
+        TextButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("关闭")
+            }
     }
 }
 

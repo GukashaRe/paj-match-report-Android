@@ -8,7 +8,7 @@
 [![Compose BOM](https://img.shields.io/badge/Compose%20BOM-2026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![minSdk](https://img.shields.io/badge/minSdk-26%20(Android%208.0)-3DDC84?logo=android&logoColor=white)]()
 [![License](https://img.shields.io/badge/License-MIT-2E8B57.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.11.0-informational)]()
+[![Version](https://img.shields.io/badge/version-0.12.0-informational)]()
 
 <!-- 若创建了 GitHub Release，可把此处换成下载链接 -->
 
@@ -40,7 +40,7 @@
 - 无注入、不改游戏、不改包、不 root
 - **不上传日志**；解析全部在本机完成
 - 与桌面版 [paj-match-report](https://github.com/GukashaRe/paj-match-report) 的解析口径对齐
-- 当前版本：**0.11.0**（versionCode 17）
+- 当前版本：**0.12.0**（versionCode 18）
 
 ## 功能
 
@@ -50,9 +50,15 @@
   - 由 Shizuku 只读服务在 `Android/data/<包名>` 与 `Android/media/<包名>` 下**递归查找含 `log*.txt` 的目录**（最多 6 层，4000 项 / 8 个目录上限），不再假设固定相对路径
   - 历史硬编码渠道包名做兜底；也支持手填自定义目录
   - **多渠道共存**：检测到多个平安京安装时，「日志文件」卡片会显示渠道选择器（`自动（全部）` / 各渠道）；切换后立即只列该渠道的日志；自动模式下每条日志标注所属渠道；悬浮窗同步跟随该选择（自动时取最新写入的日志）
-- **式神胜率榜（官方数据，实时）**：首页入口「查看式神胜率榜」；打开时通过 OkHttp GET 官方 `g78_op_stat_hero_rank_new_v2/free_convey`（不带 callback，直接 JSON，`hero_type=&limit=200&mode=-127`），显示 142 位式神的 **胜率 / 出场率 / KDA / 场均击杀**；支持按这四项排序、手动刷新、错误重试，并显示官方数据日期（dateid）。点式神打开详情；式神详情页也会显示该式神的官方胜率/出场率/KDA/场均击杀与胜率排名。只 GET 公开数据，不上传任何本机信息
+- **式神胜率榜（官方数据，实时）**：首页入口「查看式神胜率榜」；打开时通过 OkHttp GET 官方 `g78_op_stat_hero_rank_new_v2/free_convey`（不带 callback，直接 JSON，`hero_type=&limit=200&mode=-127`），显示 142 位式神的 **胜率 / 出场率 / KDA / 场均击杀**；支持按这四项排序、手动刷新、错误重试，并显示官方数据日期（dateid）。还支持**按式神名称模糊搜索**（连续子串、顺序子序列如「白主」→ 白藏主、式神 ID）、**按主推荐分路筛选**（上/中/野/下/辅），以及社区口径的 **「分路加权」参考排名**（把四项数据分别换算成全榜百分位，再按分路权重加权：辅助击杀权重为 0、打野提高击杀权重等；页面「加权说明」弹窗给出完整公式/权重并明确非官方排名）。点式神打开详情；式神详情页也会显示该式神的官方胜率/出场率/KDA/场均击杀与胜率排名。只 GET 公开数据，不上传任何本机信息
 - **式神详情（点击查看）**：对局卡片里的英雄名 / Ban 名带下划线，点击弹出式神详情：定位、推荐分路、标签、评分、基础属性与成长、技能（含描述与技能成长）、推荐加点、推荐灵咒（名称/图标/冷却/解锁等级/染色技能描述，点卡片看官方预览图）、推荐阴阳术（名称/图标/染色说明）、推荐装备、式神攻略、传记、皮肤、CV；**技能描述、灵咒描述与阴阳术说明按官方标记染色**（法术伤害紫、物理伤害红、回复绿、控制金等，浅色/深色主题分别适配可读色）；官方未解析的模板占位符（如 `{damage[1].base}`）已过滤/显示为 `?`；并显示**式神大头照/立绘**（256×512 卡片图）、每个技能的**官方缩略图**、全部**皮肤预览缩略图**（点缩略图可看大图）——图片 URL 来自官方 `g78_pics` 映射，加载需联网（HTTPS CDN），失败显示首字占位；数据离线内置（来源官方 `free_convey` + `g78_pics` + `g78_mantra` + `g78_talent`）
 - **对局分享图（系统分享）**：每张对局卡片底部右侧新增「分享图 ↗」→ 本机 Canvas 生成 1080px 宽 PNG（写入 `cache/share/`）→ 通过 `FileProvider` 临时授权 + 系统分享面板 `ACTION_SEND` 分享到社交 App。分享图**只包含敌我阵容**：结果、日期时间、时长、我的式神，我方/敌方各 5 人（自己昵称完整；**其他玩家昵称仅保留首字符 + ＊**；隐藏分、人机标记、队伍隐均）。**不包含**服务器名、cid/subid、对局/地图 ID、IP/nat、网络 KCP/RTT/FPS、聊天、ban 列表、其他玩家头像、GUID 等数据
+- **设置页（首页右上角齿轮）**：
+  - **应用内更新**：默认启动时静默检查 GitHub latest release；也可手动「检查更新」。有新版本时弹窗显示版本/更新说明/大小，点「下载更新」下载 APK；下载通道可选「直连 GitHub」或「gh-proxy」（经 `https://gh-proxy.com/` 前缀代理 API、APK 与 `SHA256SUMS.txt`）；下载完成后校验大小，并尽量用 Release 的 `SHA256SUMS.txt` 校验 SHA-256，再通过 FileProvider 交给系统安装器（需用户在系统弹窗确认并允许「安装未知应用」，应用不会静默安装）。已下载的更新包在 `cache/updates/`
+  - **主题色设置**：6 套主题色种子（松绿 / 金桂 / 湖蓝 / 绯红 / 紫藤 / 樱花），自动随系统深色/浅色；**「Material3 主题（动态取色）」开关**（Android 12+ 使用 Material You 壁纸动态取色；关闭时使用所选主题色）
+  - **缓存管理**：显示 `cacheDir` 当前缓存大小（分享图 PNG、已下载的更新包等），「清理缓存」会清理文件缓存、图片内存 LRU、式神详情/榜单内存缓存并刷新大小显示
+  - **GitHub 页面**（浏览器打开仓库）、**关于**（版本、非官方声明）与**鸣谢名单**弹窗（Shizuku / Compose / AndroidX / Material Icons / Kotlin / OkHttp / 官方公开数据 / gh-proxy / 贡献者）
+  - 全站 UI 使用 **Material Icons Extended**：设置、搜索、筛选、排序、奖杯、刷新、返回、关闭、下载、清理、分享、展开/收起、Shizuku/悬浮窗等均有图标并带 `contentDescription`
 - **纯 Kotlin 日志解析**（桌面版 `pyval` / `logparse` / `aggregate` 移植）：
   - 对局基础：时间、结果、时长、英雄/Ban、加载耗时、地图、战斗服、cid/subid；**式神 ID → 中文名**（内置 142 位式神离线映射，例如 1076 → 白藏主、1022 → 般若；未知 ID 回退显示原数字）
   - 10 名玩家的昵称、人机、段位、段位分、匹配分、隐藏分、修正分、组队、实验组（S/L/H/P）
@@ -120,6 +126,22 @@
 
 ![hero rank](docs/screenshots/hero_rank.png)
 
+式神榜：名称搜索 / 分路筛选 / 分路加权参考排名（社区口径，非官方）：
+
+![rank search](docs/screenshots/rank_search.png)
+
+![rank weighted](docs/screenshots/rank_weighted.png)
+
+分路加权说明（权重与公式，透明可核对）：
+
+![rank weight info](docs/screenshots/rank_weight_info.png)
+
+### 设置页
+
+首页右上角齿轮进入：启动时更新检查、直连 / gh-proxy、6 套主题色 + Material3 动态取色开关、缓存大小/清理、GitHub 页面、关于与鸣谢名单。
+
+![settings](docs/screenshots/settings.png)
+
 ### 对局分享图
 
 每张对局卡片底部右侧「分享图 ↗」：只分享敌我阵容，**自己昵称完整，其他玩家昵称仅保留首字符 + ＊**；不含服务器/网络/聊天等数据。
@@ -148,7 +170,7 @@
 
 1. 打开应用，首页 ① 卡片显示 Shizuku 状态；授权后会自动连接只读读取服务并列出日志（默认全选）。
 2. 「② 日志文件」上方会显示检测到的平安京安装（应用名 + 包名）与日志目录；「全选 / 全不选」可调选择；自定义目录输入框可手动指定目录后「扫描此目录」。
-3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）；卡片里的英雄名 / Ban 名带下划线，点击可打开式神详情弹窗。首页还有「式神胜率榜（官方数据）」入口，可查看/排序官方胜率榜（无需 Shizuku）。每张对局卡片底部右侧有「分享图 ↗」，可生成只含敌我阵容的脱敏分享图并调起系统分享面板（自己昵称完整，其他玩家昵称仅保留首字符 + ＊）。
+3. 点「读取并分析（N 个文件）」→ 进入「对局报告」：顶部总览，多天日志出现「每日汇总」；点对局卡片展开详情（服务器、网络、10 人明细、个人定位、头像）；卡片里的英雄名 / Ban 名带下划线，点击可打开式神详情弹窗。首页还有「式神胜率榜（官方数据）」入口，可查看/排序官方胜率榜（无需 Shizuku）。每张对局卡片底部右侧有「分享图 ↗」，可生成只含敌我阵容的脱敏分享图并调起系统分享面板（自己昵称完整，其他玩家昵称仅保留首字符 + ＊）。首页右上角齿轮可打开「设置」：应用内更新（直连 / gh-proxy）、主题色与 Material3 动态取色、缓存管理、GitHub 页面、关于与鸣谢名单。
 4. 「③ 赛前悬浮窗」：授予「显示在其他应用上层」权限 → 开启。开启后每 3 秒通过 Shizuku 只读增量读取最新 `log.txt`；出现新的 `Recieve CombatGameStart`（进入加载阶段）时刷新：
    - 双方 10 人：阵营（我方/敌方）、昵称、类型（真人/人机）、段位、段位分、匹配分、隐藏分、修正分、组队标记（双排/三排/四排/五排）、实验分组（S/L/H/P）、位置/补位字段（倾向 / 主 / 用 / 推荐 / 补位，日志原始数值）
    - 简单汇总：我方平均隐藏分 / 敌方平均隐藏分、我方平均匹配分 / 敌方平均匹配分、我 vs 队均隐藏分差（队均不含我）、是否全队最低分
@@ -162,11 +184,13 @@
 |---|---|
 | `moe.shizuku.manager.permission.API_V23` | Shizuku API 权限（用户在 Shizuku 弹窗手动授予；只读日志文件） |
 | `QUERY_ALL_PACKAGES` | **仅本机**读取应用列表（应用名 + 包名），识别各渠道平安京安装并定位其日志目录；不上传 |
-| `INTERNET` | 仅访问官方公开资源：CDN 图片（玩家头像 `moba.fp.ps.netease.com`，允许 http 明文；式神大头照/技能图标/皮肤/灵咒预览 `yysmoba.fp.ps.netease.com` HTTPS）与官方胜率榜 API（`comp-sync.webapp.163.com` HTTPS，只 GET 公开数据）；无网络不影响日志解析与离线详情文本，图片/榜单会显示占位或错误重试 |
+| `INTERNET` | 访问官方公开资源：CDN 图片（玩家头像 `moba.fp.ps.netease.com`，允许 http 明文；式神大头照/技能图标/皮肤/灵咒预览 `yysmoba.fp.ps.netease.com` HTTPS）与官方胜率榜 API（`comp-sync.webapp.163.com` HTTPS，只 GET 公开数据）；以及可选的 GitHub Releases 更新检查/下载（`api.github.com`、`github.com`，或设置里的 `gh-proxy.com` 前缀代理，HTTPS）；不发送日志、账号或设备标识；无网络不影响日志解析与离线详情文本，图片/榜单会显示占位或错误重试 |
+| `REQUEST_INSTALL_PACKAGES` | 仅用于应用内更新：下载新 APK 后交给系统安装器，必须由用户在系统弹窗确认并允许「安装未知应用」；应用不会静默安装 |
 | `SYSTEM_ALERT_WINDOW` | 赛前悬浮窗（悬浮球 / 面板） |
 | `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`POST_NOTIFICATIONS` | 悬浮窗前台服务与通知栏常驻提示（可随时停止） |
 
 - **不申请**：存储读写（除 Shizuku 只读服务外）、位置、相机、麦克风、通讯录、短信、电话等权限
+- **应用内更新与网络**：只有开启「启动时检查并下载更新」或手动点「检查更新」时，才访问 GitHub Releases（`api.github.com`、`github.com`，或用户在设置里选择的 `gh-proxy.com` 前缀代理）；请求不带日志、昵称、GUID、账号或设备标识；下载的 APK 保存在 `cacheDir/updates/`，属于缓存可清理；安装始终由系统安装器与用户确认。关闭开关后启动不会自动检查更新
 - **不包含**：账号登录、云同步、广告、统计/崩溃 SDK；日志与解析结果永远不离开设备
 - 日志里有昵称、角色 GUID、IP 等，分享前请自行脱敏；本应用**不提供原始日志导出/云上传**，只提供本机生成的脱敏「分享图」
 - **分享图边界**：仅含结果、日期时间、时长、我的式神、我方/敌方阵容（昵称、人机标记、隐藏分、队伍隐均）；自己昵称完整，其他玩家昵称只保留首字符、其余为＊；**不含**服务器名、cid/subid、对局/地图 ID、IP/nat、网络 KCP/RTT/FPS、聊天、ban 列表、其他玩家头像、GUID 等数据。分享图只在本机生成，只有你主动在系统分享面板选择 App 时才会由你发送给第三方
@@ -210,7 +234,7 @@ Build-Tools 36+。`app/build.gradle.kts` 固定：AGP **9.5.3**、Gradle **9.9.4
 $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"   # 或任意 JDK 17+
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 .\gradlew.bat :app:assembleRelease                # 产物：app\build\outputs\apk\release\app-release.apk
-.\gradlew.bat :app:testDebugUnitTest             # 单元测试（6 个，含真实日志对照与分享脱敏单测）
+.\gradlew.bat :app:testDebugUnitTest             # 单元测试（10 个，含日志对照、分享脱敏、分路加权与版本比较）
 ```
 
 - 依赖镜像已配置：`settings.gradle.kts` 优先阿里云（gradle-plugin / google / public），回退 `google()`/`mavenCentral()`；
@@ -233,7 +257,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 1. 检出该 Release 对应的 tag；校验 `tag`（`vX.Y.Z`）与 `app/build.gradle.kts` 的 `versionName` 一致（不一致直接失败）
 2. `actions/setup-java@v4`（JDK 21 / temurin）+ `android-actions/setup-android@v3`，安装 SDK Platform 37.1、build-tools 36
-3. `./gradlew :app:testDebugUnitTest`（6 个单测；没有真实日志 fixture 时相应测试自动 skip）
+3. `./gradlew :app:testDebugUnitTest`（10 个单测；没有真实日志 fixture 时相应测试自动 skip）
 4. `./gradlew :app:assembleRelease`（R8 + 资源压缩）
 5. 生成 `paj-log-android-<version>.apk` 与 `SHA256SUMS.txt`，上传为 workflow artifact 备份
 6. **用 `gh release upload "$TAG" … --clobber`** 把 APK 与校验和附到触发本次运行的 GitHub Release（`permissions: contents: write`）
@@ -265,7 +289,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 ## 测试
 
-`app/src/test/java/com/gukashare/pajlog/LogScannerTest.kt` 与 `SharePrivacyTest.kt`（JUnit，JVM，共 6 个）：
+`app/src/test/java/com/gukashare/pajlog/` 下的 `LogScannerTest.kt`、`SharePrivacyTest.kt`、`HeroRankStrengthTest.kt`、`VersionCompareTest.kt`（JUnit，JVM，共 10 个）：
 
 - `pythonLiteralParserHandlesLogShapes`：Python 字面量解析（单引号、True/None、整数/浮点、`\u` 转义）
 - `realLogParityWithDesktopCli`：读取 12-04 测试日志（优先环境变量 `PAJ_TEST_LOG`，否则 `../../2026年12月5日00点19分.txt`），
@@ -274,6 +298,10 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - `gameCandidateMatching`：应用名/包名 → 平安京渠道匹配规则
 - `heroIdToNameMapping`：142 位式神 ID → 名称映射（如 1076 → 白藏主）
 - `SharePrivacyTest.maskNameKeepsSelfAndMasksOthers`：分享图昵称脱敏——自己完整；其他人仅保留首字符 + ＊；空名/单字符/代理对
+- `HeroRankStrengthTest.laneWeightsAreNormalizedAndLaneSpecific`：分路权重各自合计 1；辅助击杀权重为 0、未知分路有默认权重
+- `HeroRankStrengthTest.weightedScoreUsesLaneWeightsAndPercentiles`：分路百分位与加权分数计算（辅助击杀不计分、打野高击杀加权更高等）
+- `HeroRankStrengthTest.nameFuzzySearchSupportsSubstringIdAndSubsequence`：式神名称连续子串 / 去空白 / 顺序子序列（「白主」）/ ID 搜索
+- `VersionCompareTest.comparesSemverTagsAndCurrentVersion`：更新版本比较（`v0.12.0 > 0.11.0`、`0.9.9 < 0.11.0` 等）
 
 ## 项目结构
 
@@ -285,7 +313,12 @@ app/src/main/java/com/gukashare/pajlog/
 ├── data/GameApps.kt                   PackageManager 应用列表 → 平安京渠道 → 候选根目录（只读本机）
 ├── data/HeroDetails.kt                读取 assets/hero_details.json → 式神详情模型与内存缓存
 ├── data/HeroRank.kt                   官方式神胜率榜：OkHttp GET + JSON 解析 + 进程缓存
-├── data/NetworkClient.kt              共享 OkHttpClient（图片与官方榜单 API）
+├── data/HeroRankStrength.kt           分路加权参考分（百分位归一化 + 分路权重 + 名称模糊匹配，纯 Kotlin）
+├── data/AppSettingsStore.kt           设置单一状态源（SharedPreferences）：更新开关/通道、主题色、Material3 动态取色
+├── data/CacheManager.kt               cacheDir 大小统计与清理
+├── data/UpdateCenter.kt               应用内更新：GitHub latest release → 直连/gh-proxy 下载 → SHA-256 校验 → 系统安装器
+├── data/VersionCompare.kt             语义版本比较（纯 Kotlin）
+├── data/NetworkClient.kt              共享 OkHttpClient（图片、官方榜单 API、更新检查/下载）
 ├── share/ShareImage.kt                 对局分享图 Canvas 渲染（1080px PNG；只含敌我阵容）+ FileProvider 导出 Intent
 ├── share/SharePrivacy.kt               分享图昵称脱敏规则（自己完整，他人首字符 + ＊；纯 Kotlin 可单测）
 ├── overlay/PreMatchOverlayService.kt  赛前悬浮窗：前台服务、圆球/面板/详情、3 秒增量轮询、独立 Shizuku 绑定
@@ -302,15 +335,20 @@ app/src/main/java/com/gukashare/pajlog/
     ├── Avatars.kt                     图片加载与缓存：OkHttp + BitmapFactory + 8MB LRU 缓存
     ├── HeroDetailDialog.kt            点击英雄/Ban 名后的式神详情弹窗
     ├── HeroMarkup.kt                  官方技能颜色标记 → Compose AnnotatedString（主题适配）
-    ├── HeroRankScreen.kt              首页入口 + 式神胜率榜页面（排序 / 刷新 / 点击进详情）
+    ├── HeroRankScreen.kt              首页入口 + 式神榜（名称搜索 / 分路筛选 / 分路加权 / 加权说明 / 详情）
+    ├── Theme.kt                       6 套 Material3 主题色种子 + 系统深浅色 + Android 12+ 动态取色
+    ├── SettingsScreen.kt              设置页（更新 / 主题 / 缓存 / GitHub / 关于 / 鸣谢）
+    ├── UpdateDialog.kt                全局更新弹窗（发现新版本 / 下载进度 / 安装 / 失败 / 已最新）
     ├── RemoteImage.kt                 远程图片（式神大头照/技能图标/皮肤预览），复用头像 LRU 缓存
-    └── ShareMatchButton.kt            对局卡片「分享图 ↗」按钮（后台渲染 PNG + 系统分享面板）
+    └── ShareMatchButton.kt            对局卡片「分享图」按钮（后台渲染 PNG + 系统分享面板）
 app/src/main/assets/hero_details.json   离线式神详情（官方 free_convey + g78_pics + g78_mantra + g78_talent 精简，142 位 + 14 灵咒 + 62 阴阳术，约 1.0MB）
 app/src/main/aidl/com/gukashare/pajlog/IPajLogService.aidl
 app/src/main/res/xml/network_security_config.xml   仅 moba.fp.ps.netease.com 允许 http
-app/src/main/res/xml/file_paths.xml        FileProvider 仅暴露 cache/share/ 下的分享图
+app/src/main/res/xml/file_paths.xml        FileProvider 仅暴露 cache/share/（分享图）与 cache/updates/（更新 APK）
 app/src/test/java/com/gukashare/pajlog/LogScannerTest.kt
 app/src/test/java/com/gukashare/pajlog/SharePrivacyTest.kt   分享图昵称脱敏单测
+app/src/test/java/com/gukashare/pajlog/HeroRankStrengthTest.kt   分路加权与名称模糊搜索单测
+app/src/test/java/com/gukashare/pajlog/VersionCompareTest.kt   更新版本比较单测
 app/proguard-rules.pro                R8 保留规则
 docs/screenshots/                     README 截图
 DISCLAIMER.md                         免责声明
@@ -342,7 +380,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 - 赛前悬浮窗是前台服务（通知栏常驻，可停止）；应用进程被系统杀死后悬浮窗随即结束。
 - 玩家头像网络仅允许 `moba.fp.ps.netease.com` 的明文 http；离线/加载失败自动回退昵称首字。数字 `icon` 没有对应 URL，也显示首字。
 - 式神大头照、技能图标、皮肤预览图来自官方 CDN `yysmoba.fp.ps.netease.com`（HTTPS）；无网络或加载失败时大头照/皮肤显示名称首字、技能图标留空，不影响详情文本。
-- 式神胜率榜是实时官方接口：打开榜单/详情时 GET `comp-sync.webapp.163.com`（不传 callback），无网络或接口异常时显示错误与重试，不影响日志解析与离线详情。数据每天更新（以界面 dateid 为准），查询参数使用全部分路/综合模式的 `hero_type=&limit=200&mode=-127`；榜单只按 App 进程缓存。
+- 式神胜率榜是实时官方接口：打开榜单/详情时 GET `comp-sync.webapp.163.com`（不传 callback），无网络或接口异常时显示错误与重试，不影响日志解析与离线详情。数据每天更新（以界面 dateid 为准），查询参数使用全部分路/综合模式的 `hero_type=&limit=200&mode=-127`；榜单只按 App 进程缓存。名称搜索/分路筛选/分路加权都在本机基于官方数据计算；「分路加权」是社区自定参考指标，不是官方排名，权重与公式在页面「加权说明」中可查看。
 - 悬浮窗只监听当前最新日志文件（优先 `log.txt`，否则最新修改的 `log*.txt`）的新增内容；日志轮转/截断会从头重读。
 - 位置/补位字段（`tendency` / `tendency_main` / `tendency_used` / `recommend_positions` / `is_fill_in`）只显示原始数值，不解释位掩码含义。
 - 应用列表探测需要 `QUERY_ALL_PACKAGES`；没有检测到时仍尝试历史渠道目录，也可手动填目录。递归查找上限 6 层 / 4000 项 / 8 个目录。
@@ -353,6 +391,7 @@ A：点露出的弧边先展开面板（或再点「圆球」收起后拖动）�
 
 | 版本 | 变更 |
 |---|---|
+| 0.12.0 | 胜率榜新增名称模糊搜索 / 按主推荐分路筛选 / 社区口径「分路加权」参考排名与权重说明；新增设置页：启动时检查更新 + 手动检查、直连/gh-proxy 下载通道、下载后校验并交系统安装器、6 套主题色 + Material3 动态取色开关、缓存大小/清理、GitHub 页面、关于与鸣谢名单；全站加入 Material Icons Extended 图标；新增 HeroRankStrengthTest 3 个与 VersionCompareTest 1 个（共 10 个单测） |
 | 0.11.0 | 新增对局分享图：对局卡片「分享图 ↗」→ 本机生成 1080px PNG，经 FileProvider + 系统分享面板分享到社交 App；**只含敌我阵容**（自己昵称完整，其他玩家昵称仅保留首字符 + ＊；隐藏分/人机标记/队伍隐均），不含服务器/网络/聊天/其他玩家头像等数据；新增 `SharePrivacyTest`（共 6 个单测） |
 | 0.10.0 | 新增「式神胜率榜」：首页入口 + 实时拉取官方 `g78_op_stat_hero_rank_new_v2/free_convey`（不带 callback），展示胜率/出场率/KDA/场均击杀，可按四项排序、刷新与重试；点式神进详情；详情页显示该式神官方胜率数据与胜率排名。抽取共享 OkHttpClient |
 | 0.9.0 | 接入官方 `g78_talent/free_convey?`：推荐阴阳术由 ID 变为名称 + 图标 + **染色说明**；62 个阴阳术全部内置，`0` 空槽位不显示；hero-names 工作流同时抓取并校验四个接口 |

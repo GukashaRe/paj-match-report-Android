@@ -2,4 +2,6 @@
 <paths>
     <!-- 分享图只写到 cache/share/，不暴露外部存储或其他目录 -->
     <cache-path name="shared_images" path="share/" />
+    <!-- 应用内更新下载的 APK（cache/updates/）只用于临时授权系统安装器读取 -->
+    <cache-path name="updates" path="updates/" />
 </paths>
