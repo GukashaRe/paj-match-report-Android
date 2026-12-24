@@ -156,11 +156,11 @@
 
 1. 安装并启动 [Shizuku](https://shizuku.rikka.app/)（Android 11+ 可以直接「无线调试」启动；每次重启后通常需要重新启动 Shizuku；不需要 root）。
 2. 获取 APK：
-   - [下载 v0.11.0 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.11.0/paj-log-android-0.11.0.apk)（1.77 MB）
-   - SHA-256：`3bf14b2da3981799c05a230e9a787dad62166e2bbeecc2a944b330d87118ff15`
+   - [下载 v0.12.0 APK](https://github.com/GukashaRe/paj-match-report-Android/releases/download/v0.12.0/paj-log-android-0.12.0.apk)（1.85 MB）
+   - SHA-256：`2be58a136e5b3316aa0dfca603a0bf181a8a3c59565156ca69e29995a4396285`
    - 或从 [Releases](https://github.com/GukashaRe/paj-match-report-Android/releases) 页面下载，也可以按 [构建](#构建) 自行编译。
    - 同 Release 还附带 `SHA256SUMS.txt`；v0.5.1 起 APK 由 GitHub Actions 在 Release 发布时自动构建并用 gh CLI 上传。
-   - **v0.11.0 APK 由专属 release 签名密钥签名**（证书 DN `CN=GukashaRe, OU=PajLog, O=GukashaRe`；证书 SHA-256 `037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`）。
+   - **v0.12.0 APK 由专属 release 签名密钥签名**（证书 DN `CN=GukashaRe, OU=PajLog, O=GukashaRe`；证书 SHA-256 `037c953a2456e8fef7c28f720f112ec0c340bc5a9e242bd38bec78327562c246`）。
 3. 用系统安装器安装 APK（允许「安装未知应用」；release 与旧版同签名，可直接覆盖安装）。
 4. 打开「平安京对局档案」→「授予 Shizuku 权限」→ 在 Shizuku 弹窗里选 **Allow all the time**。
 
